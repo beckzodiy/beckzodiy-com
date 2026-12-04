@@ -1,8 +1,16 @@
-// Visit stats: IP (seen by the server), how far the page was scrolled, and whether sound was turned on.
+// Visit stats: IP and approximate location (seen by the server), how far the page was scrolled,
+// active time on the page, and whether sound was turned on.
 // Visitors from countries that need consent (UAE) see a banner first; nothing is stored until they accept.
 (() => {
   const vid = (crypto.randomUUID && crypto.randomUUID()) || Date.now().toString(36) + Math.random().toString(36).slice(2)
-  let logged = false, dirty = false, maxScroll = 0, soundOn = false
+  let logged = false, dirty = false, maxScroll = 0, soundOn = false, secs = 0, lastActive = Date.now()
+
+  // active time: counts only while the tab is visible and the visitor did something in the last minute
+  for (const ev of ['scroll', 'pointermove', 'pointerdown', 'keydown', 'touchstart', 'wheel'])
+    addEventListener(ev, () => { lastActive = Date.now() }, { passive: true })
+  setInterval(() => {
+    if (document.visibilityState === 'visible' && Date.now() - lastActive < 60000) { secs++; dirty = true }
+  }, 1000)
 
   const pct = () => {
     const h = document.documentElement.scrollHeight - innerHeight
@@ -26,7 +34,7 @@
   const flush = () => {
     if (!logged || !dirty) return
     dirty = false
-    navigator.sendBeacon('/api/update', JSON.stringify({ vid, scroll: maxScroll, sound: soundOn }))
+    navigator.sendBeacon('/api/update', JSON.stringify({ vid, scroll: maxScroll, sound: soundOn, secs }))
   }
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush() })
   addEventListener('pagehide', flush)
@@ -53,7 +61,7 @@
     box.className = 'consent'
     box.setAttribute('role', 'dialog')
     box.setAttribute('aria-label', 'Visitor stats consent')
-    box.innerHTML = `To count visitors, this site can save your <b>IP address</b>, how far you scroll and whether you turn sound on.
+    box.innerHTML = `To count visitors, this site can save your <b>IP address</b>, your approximate location (city), how long you stay, how far you scroll and whether you turn sound on.
       Kept 90 days, never sold or shared.
       <div><button class="no">No thanks</button><button class="yes">OK</button></div>`
     document.body.appendChild(box)
