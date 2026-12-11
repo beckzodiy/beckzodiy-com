@@ -214,7 +214,7 @@ const dots = (() => {
         if (aType > 1.5) { c = vec3(1.0, 0.42, 0.37) * (1.0 + uHi * 0.8); s = 1.5; }
         else if (aType > 0.5) { c = vec3(0.18, 0.95, 0.68) * (1.0 + uHi * (0.8 + 0.4 * sin(uTime * 3.0))); s = 1.45; }
         float la = abs(position.y) / length(position);
-        if (aType < 0.5) c = mix(c, vec3(0.86, 0.9, 1.0), uSnow * smoothstep(0.74, 0.8, la));
+        if (aType < 0.5) c = mix(c, vec3(0.5, 0.53, 0.62), uSnow * smoothstep(0.74, 0.8, la));
         vCol = c;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = uSize * s * uScale / -mv.z;
@@ -724,10 +724,157 @@ const star = (() => {
   globe.add(s)
   return s
 })()
+
+// ---------- Santa's sleigh: flies around the globe dropping gifts ----------
+const santa = (() => {
+  const std = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.55, metalness: 0.1, ...o })
+  const red = std('#d4202f'), white = std('#f4f4f4'), gold = std('#e0b040', { metalness: 0.7, roughness: 0.3 })
+  const brown = std('#7a4a26'), dark = std('#3b2412'), skin = std('#f1c6a4'), black = std('#151515')
+  const box = (w, h, d, m) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)
+  const ball = (r, m) => new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), m)
+  const g = new THREE.Group() // local: +z forward, +y up (away from the globe)
+
+  // sleigh
+  const sleigh = new THREE.Group()
+  sleigh.add(box(0.46, 0.16, 0.7, red).translateY(0.1))
+  sleigh.add(box(0.46, 0.22, 0.12, red).translateY(0.2).translateZ(-0.3))
+  for (const x of [-0.2, 0.2]) {
+    sleigh.add(box(0.035, 0.03, 0.86, gold).translateX(x).translateY(-0.04))
+    const curl = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.017, 6, 14, Math.PI), gold)
+    curl.rotation.y = Math.PI / 2; curl.position.set(x, 0.06, 0.43)
+    sleigh.add(curl)
+    for (const z of [-0.2, 0.2]) sleigh.add(box(0.025, 0.1, 0.025, gold).translateX(x).translateY(0.02).translateZ(z))
+  }
+  const sack = ball(0.15, std('#8a5a2b')); sack.scale.set(1, 1.15, 1); sack.position.set(0.05, 0.3, -0.24); sleigh.add(sack)
+  // Santa
+  const body = ball(0.14, red); body.scale.set(1, 1.15, 0.9); body.position.set(0, 0.32, 0.02); sleigh.add(body)
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.02, 6, 20), black); belt.rotation.x = Math.PI / 2; belt.position.set(0, 0.29, 0.02); sleigh.add(belt)
+  const head = ball(0.075, skin); head.position.set(0, 0.5, 0.04); sleigh.add(head)
+  const beard = ball(0.07, white); beard.scale.set(1, 1.1, 0.7); beard.position.set(0, 0.46, 0.09); sleigh.add(beard)
+  const hat = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.16, 14), red); hat.position.set(0, 0.62, 0.02); hat.rotation.x = -0.35; sleigh.add(hat)
+  const brim = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.018, 6, 16), white); brim.rotation.x = Math.PI / 2; brim.position.set(0, 0.55, 0.04); sleigh.add(brim)
+  const pom = ball(0.025, white); pom.position.set(0, 0.69, -0.03); sleigh.add(pom)
+  for (const x of [-1, 1]) { const arm = box(0.05, 0.05, 0.16, red); arm.position.set(x * 0.13, 0.34, 0.12); arm.rotation.x = 0.4; sleigh.add(arm) }
+  g.add(sleigh)
+
+  // reindeer, two pairs
+  const deer = []
+  for (const [z, x] of [[0.85, -0.13], [0.85, 0.13], [1.3, -0.13], [1.3, 0.13]]) {
+    const d = new THREE.Group()
+    d.add(box(0.1, 0.1, 0.26, brown).translateY(0.12))
+    const neck = box(0.06, 0.12, 0.06, brown); neck.position.set(0, 0.2, 0.12); neck.rotation.x = 0.5; d.add(neck)
+    d.add(box(0.07, 0.07, 0.11, brown).translateY(0.27).translateZ(0.17))
+    d.add(ball(0.018, dark).translateY(0.27).translateZ(0.23))
+    for (const sx of [-1, 1]) {
+      const a = box(0.012, 0.12, 0.012, dark); a.position.set(sx * 0.03, 0.35, 0.14); a.rotation.z = sx * 0.4; d.add(a)
+      const b = box(0.012, 0.06, 0.012, dark); b.position.set(sx * 0.06, 0.37, 0.16); b.rotation.z = -sx * 0.5; d.add(b)
+    }
+    const legs = []
+    for (const [lx, lz] of [[-0.035, 0.09], [0.035, 0.09], [-0.035, -0.09], [0.035, -0.09]]) {
+      const pivot = new THREE.Group(); pivot.position.set(lx, 0.08, lz)
+      const leg = box(0.025, 0.12, 0.025, dark); leg.position.y = -0.06; pivot.add(leg)
+      d.add(pivot); legs.push(pivot)
+    }
+    d.position.set(x, 0.05, z)
+    d.userData.legs = legs
+    g.add(d); deer.push(d)
+  }
+  // reins
+  const reinPts = [new THREE.Vector3(-0.15, 0.33, 0.12), new THREE.Vector3(-0.13, 0.2, 0.95), new THREE.Vector3(0.15, 0.33, 0.12), new THREE.Vector3(0.13, 0.2, 0.95)]
+  g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(reinPts), new THREE.LineBasicMaterial({ color: '#e0b040' })))
+  g.scale.setScalar(0.85)
+  g.visible = false
+  g.matrixAutoUpdate = false
+  globe.add(g)
+  return { g, deer }
+})()
+const giftMats = ['#d4202f', '#1e9e55', '#2a6fd6', '#e0b040', '#9b3ad6'].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }))
+const ribbonMat = new THREE.MeshStandardMaterial({ color: '#fff4d0', roughness: 0.4, emissive: '#3a3220' })
+function makeGift() {
+  const g = new THREE.Group()
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), giftMats[(Math.random() * giftMats.length) | 0]))
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.17, 0.035), ribbonMat))
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.17, 0.17), ribbonMat))
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.03, 0.012, 6, 12), ribbonMat); bow.position.y = 0.095; g.add(bow)
+  return g
+}
+const gifts = [], pops = [], sparks = []
+const tmpQ = new THREE.Quaternion()
+const SANTA = { view: new THREE.Vector3(0, 0, 1), a: new THREE.Vector3(), b: new THREE.Vector3(), r: R * 1.22, nextGift: 0, nextSpark: 0, u: new THREE.Vector3(), v: new THREE.Vector3(), pos: new THREE.Vector3(), fwd: new THREE.Vector3() }
+const sB = { x: new THREE.Vector3(), y: new THREE.Vector3(), m: new THREE.Matrix4() }
+function updateSanta(time, dt) {
+  // fly a loop: across the front of the Earth (slowly, in view), then quickly round the back
+  SANTA.a.copy(camera.position).applyQuaternion(tmpQ.copy(globe.quaternion).invert()).normalize()
+  SANTA.view.lerp(SANTA.a, 1 - Math.exp(-dt * 1.5)).normalize()
+  const a = SANTA.view
+  SANTA.b.set(0, 1, 0).addScaledVector(a, -a.y).normalize()
+  SANTA.u.crossVectors(SANTA.b, a).normalize().negate() // screen right
+  const lift = 0.3
+  SANTA.v.copy(a).multiplyScalar(Math.cos(lift)).addScaledVector(SANTA.b, Math.sin(lift))
+  SANTA.th = ((SANTA.th || Math.PI) + dt * (Math.sin(SANTA.th || 0) > 0 ? 0.32 : 1.1)) % (Math.PI * 2)
+  const th = SANTA.th
+  SANTA.front = Math.sin(th) > 0.25
+  const r = SANTA.r + Math.sin(time * 2.2) * 0.05
+  SANTA.pos.copy(SANTA.u).multiplyScalar(Math.cos(th)).addScaledVector(SANTA.v, Math.sin(th)).multiplyScalar(r)
+  SANTA.fwd.copy(SANTA.u).multiplyScalar(-Math.sin(th)).addScaledVector(SANTA.v, Math.cos(th)).normalize()
+  sB.y.copy(SANTA.pos).normalize()
+  sB.x.crossVectors(sB.y, SANTA.fwd).normalize()
+  sB.m.makeBasis(sB.x, sB.y, SANTA.fwd).setPosition(SANTA.pos)
+  santa.g.matrix.copy(sB.m).scale(tmpV.setScalar(1.25))
+  santa.g.matrixWorldNeedsUpdate = true
+  santa.deer.forEach((d, i) => d.userData.legs.forEach((l, j) => { l.rotation.x = Math.sin(time * 12 + i + (j % 2) * Math.PI) * 0.6 }))
+
+  // drop a gift
+  if (time > SANTA.nextGift && SANTA.front) {
+    SANTA.nextGift = time + 0.7 + Math.random() * 0.5
+    if (gifts.length < 24) {
+      const g = makeGift()
+      g.position.copy(SANTA.pos).addScaledVector(SANTA.fwd, -0.25)
+      g.userData = { v: SANTA.fwd.clone().multiplyScalar(0.6), spin: new THREE.Vector3().randomDirection().multiplyScalar(4) }
+      globe.add(g); gifts.push(g)
+    }
+  }
+  for (let i = gifts.length - 1; i >= 0; i--) {
+    const g = gifts[i], n = tmpV.copy(g.position).normalize()
+    g.userData.v.addScaledVector(n, -2.2 * dt).multiplyScalar(1 - dt * 0.6)
+    g.position.addScaledVector(g.userData.v, dt)
+    g.rotation.x += g.userData.spin.x * dt; g.rotation.y += g.userData.spin.y * dt
+    if (g.position.length() <= R * 1.02) {
+      const p = glow('#ffe6a0', 0.2); p.position.copy(g.position); globe.add(p); pops.push({ s: p, t: 0 })
+      globe.remove(g); gifts.splice(i, 1)
+      if (Math.random() < 0.35) sound.blip(2637, 0.012)
+    }
+  }
+  for (let i = pops.length - 1; i >= 0; i--) {
+    const p = pops[i]; p.t += dt
+    p.s.scale.setScalar(0.2 + p.t * 2.2); p.s.material.opacity = Math.max(0, 1 - p.t / 0.6)
+    if (p.t > 0.6) { globe.remove(p.s); pops.splice(i, 1) }
+  }
+  // magic dust trail
+  if (time > SANTA.nextSpark) {
+    SANTA.nextSpark = time + 0.05
+    const sp = glow(Math.random() < 0.5 ? '#ffe08a' : '#ffffff', 0.12)
+    sp.position.copy(SANTA.pos).addScaledVector(SANTA.fwd, -0.35).add(tmpV.randomDirection().multiplyScalar(0.06))
+    globe.add(sp); sparks.push({ s: sp, t: 0 })
+  }
+  for (let i = sparks.length - 1; i >= 0; i--) {
+    const p = sparks[i]; p.t += dt
+    p.s.material.opacity = Math.max(0, 1 - p.t / 1.2); p.s.scale.setScalar(0.12 * (1 - p.t / 1.4))
+    if (p.t > 1.2) { globe.remove(p.s); sparks.splice(i, 1) }
+  }
+}
+function clearSanta() {
+  for (const g of gifts) globe.remove(g)
+  for (const p of [...pops, ...sparks]) globe.remove(p.s)
+  gifts.length = pops.length = sparks.length = 0
+}
+
 function setXmas(on) {
   XMAS.on = on
   document.body.classList.toggle('xmas', on)
   snow.visible = on; lights.visible = on; star.visible = on
+  santa.g.visible = on
+  if (!on) clearSanta()
   dots.material.uniforms.uSnow.value = on ? 1 : 0
   migrantArcs.forEach((m, i) => m.material.uniforms.uColor.value.set(on && i % 2 ? '#ff4d5e' : '#2fe6a7'))
   if (on && !sound.enabled()) {
@@ -981,6 +1128,7 @@ function frame(now) {
     snow.matrix.copy(camera.matrixWorld); snow.matrixWorldNeedsUpdate = true
     star.material.rotation = Math.sin(time * 0.8) * 0.15
     star.scale.setScalar(1.6 + Math.sin(time * 2.5) * 0.12)
+    if (!inFiber) updateSanta(time, dt)
   }
   composer.render()
   requestAnimationFrame(frame)
