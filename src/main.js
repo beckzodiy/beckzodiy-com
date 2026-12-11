@@ -206,13 +206,15 @@ const dots = (() => {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
   g.setAttribute('aType', new THREE.Float32BufferAttribute(type, 1))
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...dotUniforms, uSize: { value: 0.052 }, uHi: { value: 0 } },
+    uniforms: { ...dotUniforms, uSize: { value: 0.052 }, uHi: { value: 0 }, uSnow: { value: 0 } },
     vertexShader: /* glsl */`
-      attribute float aType; uniform float uScale, uSize, uTime, uHi; varying vec3 vCol;
+      attribute float aType; uniform float uScale, uSize, uTime, uHi, uSnow; varying vec3 vCol;
       void main(){
         vec3 c = vec3(0.24, 0.25, 0.42); float s = 1.0;
         if (aType > 1.5) { c = vec3(1.0, 0.42, 0.37) * (1.0 + uHi * 0.8); s = 1.5; }
         else if (aType > 0.5) { c = vec3(0.18, 0.95, 0.68) * (1.0 + uHi * (0.8 + 0.4 * sin(uTime * 3.0))); s = 1.45; }
+        float la = abs(position.y) / length(position);
+        if (aType < 0.5) c = mix(c, vec3(0.86, 0.9, 1.0), uSnow * smoothstep(0.74, 0.8, la));
         vCol = c;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         gl_PointSize = uSize * s * uScale / -mv.z;
@@ -624,6 +626,127 @@ addEventListener('pointermove', e => {
 })
 addEventListener('keydown', e => { if (e.key === 'Escape') closeCard() })
 
+
+// ---------- Christmas mode (1 Dec – 5 Jan, every year; visitors choose) ----------
+function xmasSeason(d = new Date()) {
+  const q = new URLSearchParams(location.search).get('xmas')
+  if (q === '1') return true
+  if (q === '0') return false
+  return (d.getMonth() === 11) || (d.getMonth() === 0 && d.getDate() <= 5)
+}
+const XMAS = { on: false, season: xmasSeason() }
+const snow = (() => {
+  const n = coarse ? 700 : 1600
+  const pos = new Float32Array(n * 3), seed = new Float32Array(n)
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * 40
+    pos[i * 3 + 1] = (Math.random() - 0.5) * 22
+    pos[i * 3 + 2] = -3 - Math.random() * 25
+    seed[i] = Math.random()
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+  g.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1))
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime: dotUniforms.uTime, uScale: dotUniforms.uScale },
+    vertexShader: /* glsl */`
+      attribute float aSeed; uniform float uTime, uScale; varying float vA;
+      void main(){
+        vec3 p = position;
+        p.y = mod(p.y - uTime * (0.7 + aSeed * 1.1) + 11.0, 22.0) - 11.0;
+        p.x += sin(uTime * (0.4 + aSeed) + aSeed * 40.0) * 0.7;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = (0.035 + aSeed * 0.05) * uScale / -mv.z;
+        vA = smoothstep(28.0, 14.0, -mv.z) * smoothstep(3.0, 7.0, -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`varying float vA;
+      void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.05, d) * vA; gl_FragColor = vec4(vec3(0.5, 0.53, 0.6), a); }`,
+    transparent: true, depthWrite: false,
+  })
+  const pts = new THREE.Points(g, m)
+  pts.frustumCulled = false
+  pts.matrixAutoUpdate = false
+  pts.visible = false
+  return pts
+})()
+// string of lights wrapped around the globe like a tree
+const lights = (() => {
+  const n = 180, pos = [], col = [], ph = []
+  const palette = ['#ff3b4f', '#2fe67a', '#ffc93c', '#4db8ff', '#ff3b4f', '#2fe67a']
+  const v = new THREE.Vector3(), c = new THREE.Color()
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1)
+    ll(-62 + t * 124, t * 360 * 3.2, R * 1.035, v)
+    pos.push(v.x, v.y, v.z)
+    c.set(palette[i % palette.length]); col.push(c.r, c.g, c.b)
+    ph.push(Math.random())
+  }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('aCol', new THREE.Float32BufferAttribute(col, 3))
+  g.setAttribute('aPh', new THREE.Float32BufferAttribute(ph, 1))
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime: dotUniforms.uTime, uScale: dotUniforms.uScale },
+    vertexShader: /* glsl */`
+      attribute vec3 aCol; attribute float aPh; uniform float uTime, uScale; varying vec3 vC;
+      void main(){
+        float blink = 0.35 + 0.65 * step(0.45, fract(uTime * 0.6 + aPh));
+        vC = aCol * blink * 1.8;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = 0.16 * uScale / -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`varying vec3 vC;
+      void main(){ float d = length(gl_PointCoord - 0.5); if (d > 0.5) discard; gl_FragColor = vec4(vC * smoothstep(0.5, 0.15, d), 1.0); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  })
+  const p = new THREE.Points(g, m)
+  p.visible = false
+  globe.add(p)
+  return p
+})()
+// star on top of the "tree"
+const star = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256
+  const g = c.getContext('2d')
+  const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128)
+  gr.addColorStop(0, 'rgba(255,220,120,.35)'); gr.addColorStop(1, 'rgba(255,200,80,0)')
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 256)
+  g.beginPath()
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 34 : 84, a = -Math.PI / 2 + i * Math.PI / 5
+    g.lineTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r)
+  }
+  g.closePath(); g.fillStyle = '#e0a92a'; g.fill()
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }))
+  s.position.set(0, R * 1.3, 0); s.scale.setScalar(1.6); s.visible = false
+  globe.add(s)
+  return s
+})()
+function setXmas(on) {
+  XMAS.on = on
+  document.body.classList.toggle('xmas', on)
+  snow.visible = on; lights.visible = on; star.visible = on
+  dots.material.uniforms.uSnow.value = on ? 1 : 0
+  migrantArcs.forEach((m, i) => m.material.uniforms.uColor.value.set(on && i % 2 ? '#ff4d5e' : '#2fe6a7'))
+  if (on && !sound.enabled()) {
+    sound.toggle()
+    sndBtn.textContent = '♪ Sound on'; sndBtn.classList.add('on')
+  }
+  sound.setXmas(on)
+  const b = document.getElementById('xbtn')
+  b.textContent = on ? '🎄 Christmas: on' : '🎄 Christmas: off'
+  b.classList.toggle('on', on)
+}
+if (XMAS.season) {
+  const ask = document.getElementById('xmasAsk'), xbtn = document.getElementById('xbtn')
+  ask.hidden = false; xbtn.hidden = false
+  ask.querySelector('.yes').addEventListener('click', () => { ask.hidden = true; setXmas(true) })
+  ask.querySelector('.no').addEventListener('click', () => { ask.hidden = true })
+  xbtn.addEventListener('click', () => setXmas(!XMAS.on))
+}
+
 const S = { coin: false, morph: false, hop: -1, nodes: 0, arrived: false, bit: -1 }
 
 // ---------- scroll + panels ----------
@@ -851,6 +974,14 @@ function frame(now) {
   hintEl.style.opacity = sp < 0.015 ? '1' : '0'
 
   updateCard(now, inFiber)
+  if (XMAS.on) {
+    const cur = inFiber ? fiber : scene
+    if (snow.parent !== cur) cur.add(snow)
+    camera.updateMatrixWorld()
+    snow.matrix.copy(camera.matrixWorld); snow.matrixWorldNeedsUpdate = true
+    star.material.rotation = Math.sin(time * 0.8) * 0.15
+    star.scale.setScalar(1.6 + Math.sin(time * 2.5) * 0.12)
+  }
   composer.render()
   requestAnimationFrame(frame)
 }
