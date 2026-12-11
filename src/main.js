@@ -799,72 +799,117 @@ function makeGift() {
   return g
 }
 const gifts = [], pops = [], sparks = []
-const tmpQ = new THREE.Quaternion()
-const SANTA = { view: new THREE.Vector3(0, 0, 1), a: new THREE.Vector3(), b: new THREE.Vector3(), r: R * 1.22, nextGift: 0, nextSpark: 0, u: new THREE.Vector3(), v: new THREE.Vector3(), pos: new THREE.Vector3(), fwd: new THREE.Vector3() }
-const sB = { x: new THREE.Vector3(), y: new THREE.Vector3(), m: new THREE.Matrix4() }
+// Santa's route: every city on the globe plus some more, visited in a nearest-neighbour tour.
+// He lands at each one, puts a gift down by hand, then takes off for the next.
+const EXTRA_STOPS = [
+  [30.04, 31.24], [6.52, 3.38], [-1.29, 36.82], [-33.92, 18.42], [-23.55, -46.63], [19.43, -99.13],
+  [34.05, -118.24], [-33.87, 151.21], [39.9, 116.4], [28.61, 77.21], [-6.2, 106.85], [1.35, 103.82],
+  [48.86, 2.35], [40.42, -3.7], [41.9, 12.5], [59.33, 18.07], [43.65, -79.38], [-34.6, -58.38],
+]
+const STOPS = (() => {
+  const all = [P.dubai, ...picks.map(p => p.p).filter(p => p !== P.dubai), ...EXTRA_STOPS].map(p => ll(p[0], p[1], 1))
+  const order = [all[0]], left = all.slice(1)
+  while (left.length) {
+    const last = order[order.length - 1]
+    let bi = 0, bd = 9
+    left.forEach((v, i) => { const d = last.angleTo(v); if (d < bd) { bd = d; bi = i } })
+    order.push(left.splice(bi, 1)[0])
+  }
+  return order
+})()
+const delivered = []
+const SANTA = { leg: 0, phase: 'ground', t: 0, dur: 1, H: 0.3, gift: null, pos: new THREE.Vector3(), fwd: new THREE.Vector3(), side: new THREE.Vector3() }
+const sB = { x: new THREE.Vector3(), y: new THREE.Vector3(), m: new THREE.Matrix4(), p2: new THREE.Vector3() }
+const GROUND = R + 0.05
+const tangentTo = (a, b, out) => out.copy(b).addScaledVector(a, -a.dot(b)).normalize()
+function startLeg() {
+  const a = STOPS[SANTA.leg % STOPS.length], b = STOPS[(SANTA.leg + 1) % STOPS.length]
+  const ang = a.angleTo(b)
+  SANTA.dur = 1.4 + ang * 5
+  SANTA.H = 0.25 + ang * 0.9
+}
+function flyPoint(s, out) {
+  const a = STOPS[SANTA.leg % STOPS.length], b = STOPS[(SANTA.leg + 1) % STOPS.length]
+  const e = s * s * (3 - 2 * s) // ease: slow take-off and landing
+  const h = SANTA.H * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, s))), 0.6)
+  return out.copy(slerpUnit(a, b, e)).multiplyScalar(GROUND + h)
+}
 function updateSanta(time, dt) {
-  // fly a loop: across the front of the Earth (slowly, in view), then quickly round the back
-  SANTA.a.copy(camera.position).applyQuaternion(tmpQ.copy(globe.quaternion).invert()).normalize()
-  SANTA.view.lerp(SANTA.a, 1 - Math.exp(-dt * 1.5)).normalize()
-  const a = SANTA.view
-  SANTA.b.set(0, 1, 0).addScaledVector(a, -a.y).normalize()
-  SANTA.u.crossVectors(SANTA.b, a).normalize().negate() // screen right
-  const lift = 0.3
-  SANTA.v.copy(a).multiplyScalar(Math.cos(lift)).addScaledVector(SANTA.b, Math.sin(lift))
-  SANTA.th = ((SANTA.th || Math.PI) + dt * (Math.sin(SANTA.th || 0) > 0 ? 0.32 : 1.1)) % (Math.PI * 2)
-  const th = SANTA.th
-  SANTA.front = Math.sin(th) > 0.25
-  const r = SANTA.r + Math.sin(time * 2.2) * 0.05
-  SANTA.pos.copy(SANTA.u).multiplyScalar(Math.cos(th)).addScaledVector(SANTA.v, Math.sin(th)).multiplyScalar(r)
-  SANTA.fwd.copy(SANTA.u).multiplyScalar(-Math.sin(th)).addScaledVector(SANTA.v, Math.cos(th)).normalize()
-  sB.y.copy(SANTA.pos).normalize()
-  sB.x.crossVectors(sB.y, SANTA.fwd).normalize()
-  sB.m.makeBasis(sB.x, sB.y, SANTA.fwd).setPosition(SANTA.pos)
-  santa.g.matrix.copy(sB.m).scale(tmpV.setScalar(1.25))
-  santa.g.matrixWorldNeedsUpdate = true
-  santa.deer.forEach((d, i) => d.userData.legs.forEach((l, j) => { l.rotation.x = Math.sin(time * 12 + i + (j % 2) * Math.PI) * 0.6 }))
-
-  // drop a gift
-  if (time > SANTA.nextGift && SANTA.front) {
-    SANTA.nextGift = time + 0.7 + Math.random() * 0.5
-    if (gifts.length < 24) {
+  SANTA.t += dt
+  const here = STOPS[SANTA.leg % STOPS.length], next = STOPS[(SANTA.leg + 1) % STOPS.length]
+  if (SANTA.phase === 'ground') {
+    SANTA.pos.copy(here).multiplyScalar(GROUND)
+    tangentTo(here, next, SANTA.fwd)
+    SANTA.side.crossVectors(here, SANTA.fwd).normalize()
+    // Santa hands the gift down next to the sleigh
+    if (!SANTA.gift && SANTA.t > 0.35) {
       const g = makeGift()
-      g.position.copy(SANTA.pos).addScaledVector(SANTA.fwd, -0.25)
-      g.userData = { v: SANTA.fwd.clone().multiplyScalar(0.6), spin: new THREE.Vector3().randomDirection().multiplyScalar(4) }
-      globe.add(g); gifts.push(g)
+      g.userData = { from: SANTA.pos.clone().addScaledVector(here, 0.25), to: here.clone().multiplyScalar(R + 0.1).addScaledVector(SANTA.side, -0.36), t: 0 }
+      g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), here)
+      g.position.copy(g.userData.from); g.scale.setScalar(0.5)
+      globe.add(g); SANTA.gift = g
+    }
+    if (SANTA.gift) {
+      const g = SANTA.gift, u = Math.min(1, (g.userData.t += dt) / 0.55)
+      g.position.lerpVectors(g.userData.from, g.userData.to, u).addScaledVector(here, Math.sin(Math.PI * u) * 0.12)
+      g.scale.setScalar(0.5 + u * 1.1)
+      if (u >= 1 && !g.userData.done) {
+        g.userData.done = true
+        const glowS = glow('#ffd27a', 0.45); glowS.position.copy(g.userData.to); globe.add(glowS)
+        delivered.push(g, glowS)
+        const p = glow('#ffe6a0', 0.2); p.position.copy(g.userData.to); globe.add(p); pops.push({ s: p, t: 0 })
+        sound.blip(2637, 0.014)
+      }
+    }
+    if (SANTA.t > 1.5) {
+      SANTA.phase = 'fly'; SANTA.t = 0; SANTA.gift = null; startLeg()
+    }
+  } else {
+    const s = Math.min(1, SANTA.t / SANTA.dur)
+    flyPoint(s, SANTA.pos)
+    flyPoint(Math.min(1, s + 0.01), sB.p2)
+    if (s < 0.99) SANTA.fwd.copy(sB.p2).sub(SANTA.pos).normalize()
+    if (s >= 1) {
+      SANTA.phase = 'ground'; SANTA.t = 0; SANTA.leg++
+      if (SANTA.leg % STOPS.length === 0) { for (const o of delivered) globe.remove(o); delivered.length = 0 } // new round
+    }
+    // magic dust while flying
+    if (time > (SANTA.nextSpark || 0)) {
+      SANTA.nextSpark = time + 0.05
+      const sp = glow(Math.random() < 0.5 ? '#ffe08a' : '#ffffff', 0.1)
+      sp.position.copy(SANTA.pos).addScaledVector(SANTA.fwd, -0.3)
+      globe.add(sp); sparks.push({ s: sp, t: 0 })
     }
   }
-  for (let i = gifts.length - 1; i >= 0; i--) {
-    const g = gifts[i], n = tmpV.copy(g.position).normalize()
-    g.userData.v.addScaledVector(n, -2.2 * dt).multiplyScalar(1 - dt * 0.6)
-    g.position.addScaledVector(g.userData.v, dt)
-    g.rotation.x += g.userData.spin.x * dt; g.rotation.y += g.userData.spin.y * dt
-    if (g.position.length() <= R * 1.02) {
-      const p = glow('#ffe6a0', 0.2); p.position.copy(g.position); globe.add(p); pops.push({ s: p, t: 0 })
-      globe.remove(g); gifts.splice(i, 1)
-      if (Math.random() < 0.35) sound.blip(2637, 0.012)
-    }
-  }
+  // orient the sleigh: up = away from the Earth, forward = direction of travel
+  sB.y.copy(SANTA.pos).normalize()
+  SANTA.fwd.addScaledVector(sB.y, -SANTA.fwd.dot(sB.y))
+  if (SANTA.phase === 'fly') { const climb = Math.cos(Math.PI * Math.min(1, SANTA.t / SANTA.dur)) * 0.35; SANTA.fwd.normalize().addScaledVector(sB.y, climb) }
+  SANTA.fwd.normalize()
+  sB.x.crossVectors(sB.y, SANTA.fwd).normalize()
+  sB.y.crossVectors(SANTA.fwd, sB.x).normalize()
+  sB.m.makeBasis(sB.x, sB.y, SANTA.fwd).setPosition(SANTA.pos)
+  santa.g.matrix.copy(sB.m).scale(tmpV.setScalar(0.75))
+  santa.g.matrixWorldNeedsUpdate = true
+  const gallop = SANTA.phase === 'fly' ? 1 : 0.15
+  santa.deer.forEach((d, i) => d.userData.legs.forEach((l, j) => { l.rotation.x = Math.sin(time * 12 + i + (j % 2) * Math.PI) * 0.6 * gallop }))
+
   for (let i = pops.length - 1; i >= 0; i--) {
     const p = pops[i]; p.t += dt
     p.s.scale.setScalar(0.2 + p.t * 2.2); p.s.material.opacity = Math.max(0, 1 - p.t / 0.6)
     if (p.t > 0.6) { globe.remove(p.s); pops.splice(i, 1) }
   }
-  // magic dust trail
-  if (time > SANTA.nextSpark) {
-    SANTA.nextSpark = time + 0.05
-    const sp = glow(Math.random() < 0.5 ? '#ffe08a' : '#ffffff', 0.12)
-    sp.position.copy(SANTA.pos).addScaledVector(SANTA.fwd, -0.35).add(tmpV.randomDirection().multiplyScalar(0.06))
-    globe.add(sp); sparks.push({ s: sp, t: 0 })
-  }
   for (let i = sparks.length - 1; i >= 0; i--) {
     const p = sparks[i]; p.t += dt
-    p.s.material.opacity = Math.max(0, 1 - p.t / 1.2); p.s.scale.setScalar(0.12 * (1 - p.t / 1.4))
+    p.s.material.opacity = Math.max(0, 1 - p.t / 1.2); p.s.scale.setScalar(0.1 * (1 - p.t / 1.4))
     if (p.t > 1.2) { globe.remove(p.s); sparks.splice(i, 1) }
   }
 }
 function clearSanta() {
   for (const g of gifts) globe.remove(g)
+  for (const o of delivered) globe.remove(o)
+  delivered.length = 0
+  if (SANTA.gift) { globe.remove(SANTA.gift); SANTA.gift = null }
   for (const p of [...pops, ...sparks]) globe.remove(p.s)
   gifts.length = pops.length = sparks.length = 0
 }
@@ -1128,7 +1173,7 @@ function frame(now) {
     snow.matrix.copy(camera.matrixWorld); snow.matrixWorldNeedsUpdate = true
     star.material.rotation = Math.sin(time * 0.8) * 0.15
     star.scale.setScalar(1.6 + Math.sin(time * 2.5) * 0.12)
-    if (!inFiber) updateSanta(time, dt)
+    updateSanta(time, dt)
   }
   composer.render()
   requestAnimationFrame(frame)
