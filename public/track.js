@@ -4,6 +4,16 @@
 (() => {
   const vid = (crypto.randomUUID && crypto.randomUUID()) || Date.now().toString(36) + Math.random().toString(36).slice(2)
   let logged = false, dirty = false, maxScroll = 0, soundOn = false, secs = 0, lastActive = Date.now()
+  // Pages that scroll sideways (the universe journey) report their own progress through bzTrack.progress().
+  let custom = false, reach = null // reach: farthest point { x, km, ch, name }
+  window.bzTrack = {
+    progress(pct, x, km, ch, name) {
+      custom = true
+      if (pct > maxScroll) { maxScroll = pct; dirty = true }
+      if (!reach || x > reach.x) { reach = { x, km, ch, name: String(name || '').slice(0, 80) }; dirty = true }
+      lastActive = Date.now()
+    },
+  }
 
   // active time: counts only while the tab is visible and the visitor did something in the last minute
   for (const ev of ['scroll', 'pointermove', 'pointerdown', 'keydown', 'touchstart', 'wheel'])
@@ -17,6 +27,7 @@
     return h > 0 ? Math.min(100, Math.round((scrollY / h) * 100)) : 100
   }
   addEventListener('scroll', () => {
+    if (custom) return
     const p = pct()
     if (p > maxScroll) { maxScroll = p; dirty = true }
   }, { passive: true })
@@ -34,7 +45,7 @@
   const flush = () => {
     if (!logged || !dirty) return
     dirty = false
-    navigator.sendBeacon('/api/update', JSON.stringify({ vid, scroll: maxScroll, sound: soundOn, secs }))
+    navigator.sendBeacon('/api/update', JSON.stringify({ vid, scroll: maxScroll, sound: soundOn, secs, ...(reach ? { rx: reach.x, rkm: reach.km, rch: reach.ch, reach: reach.name } : {}) }))
   }
   addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush() })
   addEventListener('pagehide', flush)
@@ -60,8 +71,13 @@
     const box = document.createElement('div')
     box.className = 'consent'
     box.setAttribute('role', 'dialog')
-    box.setAttribute('aria-label', 'Visitor stats consent')
-    box.innerHTML = `To count visitors, this site can save your <b>IP address</b>, your approximate location (city), how long you stay, how far you scroll and whether you turn sound on.
+    const uz = (document.documentElement.lang || '').startsWith('uz')
+    box.setAttribute('aria-label', uz ? 'Tashriflar statistikasiga rozilik' : 'Visitor stats consent')
+    box.innerHTML = uz
+      ? `Tashrif buyuruvchilarni sanash uchun bu sayt <b>IP manzilingiz</b>, taxminiy joylashuvingiz (shahar), qancha vaqt boʻlganingiz va qanchalik uzoq sayohat qilganingizni saqlashi mumkin.
+      90 kun saqlanadi, hech qachon sotilmaydi va hech kimga berilmaydi.
+      <div><button class="no">Yoʻq, rahmat</button><button class="yes">Roziman</button></div>`
+      : `To count visitors, this site can save your <b>IP address</b>, your approximate location (city), how long you stay, how far you scroll and whether you turn sound on.
       Kept 90 days, never sold or shared.
       <div><button class="no">No thanks</button><button class="yes">OK</button></div>`
     document.body.appendChild(box)

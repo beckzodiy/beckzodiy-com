@@ -29,3 +29,9 @@ npx wrangler secret put ADMIN_PASSWORD
 
 or in Cloudflare: Workers & Pages → beckzodiy-publisher → Settings → Variables and Secrets → Add → Secret `ADMIN_PASSWORD`.
 For local dev put `ADMIN_PASSWORD=...` in `.dev.vars` (add `DEV_COUNTRY=AE` to test the consent banner, and `DEV_CF={"country":"UZ","city":"Andijan"}` to fake a location).
+
+
+## Pages
+- `/` — **Uzoq qanchalik uzoq?** A sideways journey from Earth to the edge of the observable universe at true scale, in Uzbek (`public/index.html`, plain HTML). It reports the farthest point each visit reaches to the visit stats.
+- `/maqsad` — the 3D story of my aim: cheap, instant money transfers home to Uzbekistan (`public/maqsad/index.html` + `src/` bundled to `public/app.js`).
+- `/admin` — visitor stats, including how far visitors got on the universe journey.

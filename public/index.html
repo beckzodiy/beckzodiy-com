@@ -1,254 +1,826 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="uz">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Beckzodiy</title>
-<meta name="description" content="My aim: make sending money home to Uzbekistan cheap and instant, using legal stablecoins. Scroll to see how it works.">
-<meta property="og:title" content="Beckzodiy">
-<meta property="og:description" content="Make sending money home to Uzbekistan cheap and instant, using legal stablecoins.">
-<meta name="theme-color" content="#04050c">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌍</text></svg>">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Beckzodiy · Uzoq qanchalik uzoq?</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27><text y=%27.9em%27 font-size=%2790%27>🌍</text></svg>">
+<meta name="description" content="Vaqtda 13,8 milliard yil orqaga sayohat: Yerdan kuzatiladigan koinot chegarasigacha, haqiqiy masshtabda.">
+<meta property="og:title" content="Uzoq qanchalik uzoq?">
+<meta property="og:description" content="Vaqtda 13,8 milliard yil orqaga sayohat: Yerdan kuzatiladigan koinot chegarasigacha, haqiqiy masshtabda.">
+<meta property="og:image" content="https://beckzodiy.com/og.png">
+<script src="/track.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root { --fg: #f1f4ff; --dim: #9aa3c4; --uz: #2fe6a7; --gold: #ffc65c; --red: #ff6b5e; --cyan: #6cf4ff; }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { background: #04050c; }
-  body { color: var(--fg); font-family: "JetBrains Mono", ui-monospace, monospace; overflow-x: hidden; }
-  canvas#gl { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; }
-  #track { height: 1900vh; }
-  #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 1; }
-
-  .hud { position: fixed; z-index: 3; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--dim); pointer-events: none; }
-  .hud.tl { top: 22px; left: 24px; color: var(--fg); font-weight: 600; }
-  .hud.tr { top: 22px; right: 24px; font-variant-numeric: tabular-nums; }
-  .bar { position: fixed; z-index: 3; right: 24px; top: 60px; bottom: 60px; width: 2px; background: rgba(255,255,255,.1); border-radius: 2px; }
-  .bar i { position: absolute; left: 0; top: 0; width: 100%; height: 0; background: linear-gradient(var(--gold), var(--cyan), var(--uz)); border-radius: 2px; }
-
-  .panel { position: fixed; z-index: 2; left: 7vw; top: 50%; max-width: 500px; transform: translateY(-50%); opacity: 0; pointer-events: none; will-change: opacity, transform; }
-  .panel.right { left: auto; right: 8vw; }
-  .panel::before { content: ""; position: absolute; inset: -70px -90px; z-index: -1; background: radial-gradient(closest-side, rgba(3,4,10,.82), rgba(3,4,10,.55) 55%, rgba(3,4,10,0)); pointer-events: none; }
-  .panel.center { left: 50%; transform: translate(-50%, -50%); text-align: center; max-width: 760px; width: 90vw; }
-  .panel.center::before { background: radial-gradient(closest-side, rgba(3,4,10,.94), rgba(3,4,10,.8) 60%, rgba(3,4,10,0)); }
-  .panel.center p { color: #c3cae4; }
-  .panel small { display: block; color: var(--gold); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; margin-bottom: 16px; }
-  .panel h1, .panel h2 { font-family: "Unbounded", system-ui, sans-serif; font-weight: 800; line-height: 1.05; letter-spacing: -.02em; text-shadow: 0 4px 40px rgba(0,0,0,.7); }
-  .panel h1 { font-size: clamp(34px, 5.2vw, 72px); }
-  .panel h2 { font-size: clamp(28px, 3.6vw, 50px); }
-  .panel .big { font-size: clamp(56px, 9vw, 128px); color: var(--uz); }
-  .panel p { margin-top: 18px; font-size: clamp(14px, 1.15vw, 16px); line-height: 1.7; color: var(--dim); text-shadow: 0 2px 16px rgba(0,0,0,.9); }
-  .panel p b { color: var(--fg); font-weight: 600; }
-  .panel p .uz { color: var(--uz); } .panel p .gold { color: var(--gold); } .panel p .red { color: var(--red); } .panel p .cyan { color: var(--cyan); }
-  .panel .note { font-size: 12px; opacity: .75; }
-  .panel .btns { margin-top: 26px; display: flex; gap: 12px; justify-content: center; pointer-events: auto; }
-  .panel a, .panel button { font: inherit; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--fg); background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.2); padding: 12px 20px; border-radius: 999px; cursor: pointer; text-decoration: none; backdrop-filter: blur(6px); transition: background .2s, border-color .2s; }
-  .panel a:hover, .panel button:hover { background: rgba(47,230,167,.18); border-color: var(--uz); }
-  .bits { margin-top: 18px; font-size: 15px; letter-spacing: .18em; color: var(--cyan); text-shadow: 0 0 12px rgba(108,244,255,.7); }
-
-  .cmp { margin: 28px auto 0; max-width: 560px; text-align: left; display: grid; gap: 18px; }
-  .cmp .row span { display: flex; justify-content: space-between; font-size: 13px; color: var(--dim); margin-bottom: 8px; }
-  .cmp .row span b { color: var(--fg); }
-  .cmp .track { height: 12px; border-radius: 6px; background: rgba(255,255,255,.07); overflow: hidden; }
-  .cmp .fill { height: 100%; border-radius: 6px; }
-  .cmp .old .fill { width: 100%; background: linear-gradient(90deg, #ff8a5e, var(--red)); }
-  .cmp .new .fill { width: 15%; background: linear-gradient(90deg, var(--cyan), var(--uz)); box-shadow: 0 0 16px var(--uz); }
-
-  .hint { position: fixed; z-index: 3; left: 50%; bottom: 28px; transform: translateX(-50%); font-size: 11px; letter-spacing: .3em; text-transform: uppercase; color: var(--dim); pointer-events: none; transition: opacity .6s; }
-  .hint::after { content: ""; display: block; width: 1px; height: 36px; margin: 10px auto 0; background: linear-gradient(var(--dim), transparent); animation: drip 1.6s ease-in-out infinite; transform-origin: top; }
-  @keyframes drip { 0% { transform: scaleY(0); } 50% { transform: scaleY(1); } 100% { transform: scaleY(1); opacity: 0; } }
-  .snd { position: fixed; z-index: 4; left: 24px; bottom: 22px; font: inherit; font-size: 11px; letter-spacing: .15em; text-transform: uppercase; color: var(--dim); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.15); padding: 9px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(6px); }
-  .snd.on { color: var(--uz); border-color: var(--uz); }
-  @media (max-width: 700px) { .snd { top: 16px; bottom: auto; left: 50%; transform: translateX(-50%); } }
-  .uz-t { color: var(--uz); } .red-t { color: var(--red); }
-  .live { margin: 26px auto 0; max-width: 520px; display: grid; gap: 10px; text-align: left; }
-  .live div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 16px; border-radius: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); }
-  .live span { font-size: 13px; color: var(--dim); }
-  .live b { font-family: "Unbounded", system-ui, sans-serif; font-size: clamp(18px, 2vw, 26px); font-variant-numeric: tabular-nums; }
-  .ticker { position: fixed; z-index: 3; right: 44px; bottom: 22px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); background: rgba(4,5,12,.7); border: 1px solid rgba(255,107,94,.35); padding: 9px 14px; border-radius: 999px; backdrop-filter: blur(6px); opacity: 0; transition: opacity .6s; pointer-events: none; }
-  .ticker b { color: var(--red); font-variant-numeric: tabular-nums; margin-left: 6px; }
-  @media (max-width: 700px) { .ticker { display: none; } .live div { padding: 10px 12px; } }
-  .tip { color: var(--gold) !important; font-size: 13px !important; }
-  .city-card { position: fixed; z-index: 5; left: 0; top: 0; width: 300px; padding: 18px 18px 16px; border-radius: 16px; background: rgba(6,8,20,.88); border: 1px solid rgba(255,255,255,.14); backdrop-filter: blur(10px); box-shadow: 0 20px 60px rgba(0,0,0,.5); opacity: 0; pointer-events: none; transition: opacity .25s; }
-  .city-card.show { opacity: 1; pointer-events: auto; animation: pop .45s cubic-bezier(.2,1.4,.4,1); }
-  @keyframes pop { from { scale: .6; filter: blur(4px); } to { scale: 1; filter: none; } }
-  .city-card small { display: block; font-size: 10px; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
-  .city-card h3 { font-family: "Unbounded", system-ui, sans-serif; font-size: 22px; margin: 6px 0 2px; }
-  .city-card .ctry { font-size: 13px; color: var(--dim); margin-bottom: 12px; }
-  .city-card .big { font-family: "Unbounded", system-ui, sans-serif; font-weight: 800; font-size: 26px; color: var(--uz); font-variant-numeric: tabular-nums; }
-  .city-card .lbl { font-size: 11px; line-height: 1.5; color: var(--dim); margin: 4px 0 12px; }
-  .city-card .row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 7px 0; border-top: 1px solid rgba(255,255,255,.07); color: var(--dim); }
-  .city-card .row b { color: var(--fg); font-variant-numeric: tabular-nums; }
-  .city-card .row b.uz-t { color: var(--uz); } .city-card .row b.red-t { color: var(--red); }
-  .city-card .bar2 { height: 8px; border-radius: 4px; background: rgba(255,255,255,.08); margin-top: 10px; overflow: hidden; }
-  .city-card .bar2 i { display: block; height: 100%; width: var(--w); background: linear-gradient(90deg, var(--cyan), var(--uz)); border-radius: 4px; animation: grow 1.4s cubic-bezier(.2,.8,.2,1); }
-  @keyframes grow { from { width: 0; } }
-  .city-card .note { font-size: 10px; color: var(--dim); opacity: .7; margin-top: 8px; }
-  .city-card .x { position: absolute; top: 10px; right: 12px; background: none; border: 0; color: var(--dim); font-size: 20px; cursor: pointer; }
-  @media (max-width: 700px) { .city-card { left: 50%; top: 60px; transform: translateX(-50%) !important; width: min(92vw, 340px); } }
-  .xbtn { position: fixed; z-index: 4; left: 160px; bottom: 22px; font: inherit; font-size: 11px; letter-spacing: .15em; text-transform: uppercase; color: var(--dim); background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.15); padding: 9px 14px; border-radius: 999px; cursor: pointer; backdrop-filter: blur(6px); }
-  .xbtn.on { color: #ff6b7a; border-color: #ff6b7a; }
-  .xmas-banner { display: none; position: fixed; z-index: 3; top: 18px; left: 50%; transform: translateX(-50%); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #fff; padding: 8px 16px; border-radius: 999px; background: linear-gradient(90deg, rgba(200,30,50,.75), rgba(20,140,70,.75)); pointer-events: none; white-space: nowrap; }
-  body.xmas .xmas-banner { display: block; }
-  body.xmas { --gold: #ff5a6e; }
-  body.xmas .bar i { background: linear-gradient(#ff4d5e, #ffffff, #2fe67a); }
-  body.xmas .panel h1, body.xmas .panel h2 { text-shadow: 0 0 30px rgba(255,80,100,.35), 0 4px 40px rgba(0,0,0,.7); }
-  .xmas-ask { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(2,3,8,.55); backdrop-filter: blur(3px); }
-  .xmas-ask[hidden] { display: none; }
-  .xmas-ask .box { width: min(400px, 90vw); text-align: center; padding: 28px 24px 22px; border-radius: 20px; background: linear-gradient(160deg, rgba(120,16,32,.95), rgba(10,60,36,.95)); border: 1px solid rgba(255,255,255,.2); box-shadow: 0 30px 80px rgba(0,0,0,.6); animation: pop .5s cubic-bezier(.2,1.4,.4,1); }
-  .xmas-ask .tree { font-size: 54px; animation: sway 2.4s ease-in-out infinite; }
-  @keyframes sway { 50% { transform: rotate(6deg) scale(1.05); } }
-  .xmas-ask h3 { font-family: "Unbounded", system-ui, sans-serif; font-size: 22px; margin: 8px 0; }
-  .xmas-ask p { color: #f3dede; font-size: 14px; line-height: 1.6; }
-  .xmas-ask .btns2 { display: flex; gap: 10px; justify-content: center; margin-top: 20px; }
-  .xmas-ask button { font: inherit; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; padding: 12px 18px; border-radius: 999px; cursor: pointer; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.08); color: #fff; }
-  .xmas-ask button.yes { background: #fff; color: #9e1328; font-weight: 700; border-color: #fff; }
-  @media (max-width: 700px) {
-    .xbtn { left: 50%; bottom: auto; top: 58px; transform: translateX(-50%); }
-    .xmas-banner { top: auto; bottom: 14px; font-size: 10px; }
-  }
-  .nogl { position: fixed; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; z-index: 10; background: #04050c; }
-
-  @media (max-width: 700px) {
-    .panel, .panel.right { left: 6vw; right: 9vw; max-width: none; top: auto; bottom: 7vh; transform: none; }
-    .panel.center { left: 50%; right: auto; bottom: auto; top: 50%; transform: translate(-50%, -50%); }
-    .panel p { margin-top: 12px; }
-    .bar { right: 10px; } .hud.tr { right: 18px; }
-  }
+:root{color-scheme:dark;--bg:#030a18;--ink:#eef1f8;--dim:#98a2b8;--faint:#5d6680;--acc:#ffcf5a;--sky:#9fd3ff;--line:rgba(190,210,255,.16);--py:52%}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;transition:background-color 1.6s ease}
+h1,h2,.serif{font-family:"Instrument Serif",Georgia,serif;font-weight:400;letter-spacing:-.01em}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<canvas id="gl"></canvas>
-<div id="fade"></div>
-<div id="track"></div>
 
-<div class="hud tl">Beckzodiy</div>
-<div class="hud tr" id="count">01 / 13</div>
-<div class="bar"><i id="bar"></i></div>
-<div class="hint" id="hint">scroll</div>
-<button class="snd" id="snd" aria-label="Toggle sound">♪ Sound off</button>
-<button class="xbtn" id="xbtn" hidden>🎄 Christmas: off</button>
-<div class="xmas-banner">🎄 Merry Christmas &amp; Happy New Year! 🎁</div>
-<div class="xmas-ask" id="xmasAsk" hidden>
-  <div class="box">
-    <div class="tree">🎄</div>
-    <h3>It's Christmas season!</h3>
-    <p>Turn on Christmas mode? Snow, lights and carols 🎶</p>
-    <div class="btns2"><button class="no">No thanks</button><button class="yes">Yes, turn on</button></div>
+<style>
+#sky{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
+#path{position:fixed;left:0;right:0;top:var(--py);height:1px;background:var(--line);pointer-events:none}
+#reticle{position:fixed;left:50%;top:calc(var(--py) - 9px);width:1px;height:19px;background:var(--acc);opacity:.7;pointer-events:none;z-index:5}
+#track{position:fixed;inset:0;overflow-x:auto;overflow-y:hidden;touch-action:pan-x;-webkit-overflow-scrolling:touch;scrollbar-width:none;overscroll-behavior:contain}
+#track::-webkit-scrollbar{display:none}
+#world{position:relative;height:100%}
+.hero{position:absolute;left:0;top:0;height:100%;display:flex;flex-direction:column;justify-content:center;padding:var(--pt,0) 6vw var(--pb,0);z-index:3;max-width:min(720px,100vw)}
+.hero h1{font-size:calc(clamp(40px,8vw,92px)*var(--k,1));line-height:.98;margin:0 0 calc(18px*var(--k,1))}
+.hero h1 em{color:var(--sky)}
+.hero h1,.hero p,.hero .go{text-shadow:0 2px 18px rgba(2,6,16,.85),0 0 3px rgba(2,6,16,.6)}
+.hero p{font-size:calc(17px*var(--k,1));color:#d3ddf0;max-width:30em;margin:0 0 calc(12px*var(--k,1))}
+.hero .credit{margin:calc(24px*var(--k,1)) 0 0;font-size:13px;color:#a9b6cf}.hero .credit a{color:#e3ebf8;text-underline-offset:3px}.hero .credit a:hover{color:var(--acc)}
+.tch{display:none}@media (hover:none) and (pointer:coarse),(max-width:640px){.tch{display:inline}.dsk{display:none}}
+.hero .go{margin-top:calc(20px*var(--k,1));font-size:15px;color:var(--acc);display:flex;gap:10px;align-items:center}
+.hero .go i{display:inline-block;font-style:normal;animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateX(10px)}}
+</style>
+<canvas id="sky" aria-hidden="true"></canvas>
+<div id="path" aria-hidden="true"></div>
+<div id="track" tabindex="0" aria-label="Koinot haqiqiy masshtabda. Yon tomonga suring.">
+  <div id="world">
+    <section class="hero">
+      <h1>Uzoq qanchalik <em>uzoq</em>?</h1>
+      <p>Bu yerda hamma narsa haqiqiy masshtabda chizilgan. Boshida bir piksel oʻn kilometrga teng, <span class="dsk">anavi koʻk egri chiziq esa Yer.</span><span class="tch">bu esa tundagi Yer.</span></p>
+      <p>Biz bilgan hamma narsa boʻylab taxminan olti daqiqalik sayohat. Qancha uzoqlashsangiz, vaqtda shuncha orqaga qaraysiz.</p>
+      <div class="go"><span class="dsk">Gʻildirakni aylantiring, suring yoki strelka tugmalarini bosing</span><span class="tch">Sayohat uchun suring</span> <i>→</i></div>
+      <p class="credit">Josh Worthning <a href="https://joshworth.com/dev/pixelspace/pixelspace_solarsystem.html" target="_blank" rel="noopener">If the Moon Were Only 1 Pixel</a> asaridan ilhomlangan. · <a href="/maqsad">Mening maqsadim →</a></p>
+    </section>
   </div>
 </div>
-<div class="ticker" id="ticker">Lost to fees &amp; bad rates since you arrived <b id="tickLost">$0.00</b></div>
 
-<section class="panel" data-t="0">
-  <small>beckzodiy — my aim</small>
-  <h1>Make sending money home to Uzbekistan cheap and instant.</h1>
-  <p>Using <b>legal stablecoins</b>. Scroll to see why, and how it works.</p>
-</section>
-
-<section class="panel" data-t="0.09">
-  <small>01 — why</small>
-  <h2>1.4 million Uzbeks work abroad.</h2>
-  <p>In Russia, Kazakhstan, Korea, Turkey, Europe, the US, and here in the UAE. Almost every month, they send money home to their families.</p>
-  <p class="tip">👆 Click any city on the globe to see its numbers.</p>
-</section>
-
-<section class="panel right" data-t="0.17">
-  <small>02 — why</small>
-  <h2 class="big">$18.9B</h2>
-  <p>was sent home to <span class="uz">Uzbekistan</span> in 2025. That money is about <b>14% of the whole economy</b>.</p>
-</section>
-
-<section class="panel" data-t="0.245">
-  <small>03 — the problem</small>
-  <h2>The old way is slow and expensive.</h2>
-  <p>Money hops from bank to bank, often through US dollars in New York. <span class="red">Every stop takes a fee and time.</span></p>
-  <p>World average cost: <b>6.36%</b>. Through banks: <b>14.9%</b>.<br>Every 1% in fees costs Uzbek families <b>$189 million a year</b>.</p>
-</section>
-
-<section class="panel center" data-t="0.305">
-  <small>right now · live estimate</small>
-  <h2>Every second, <span class="uz-t" id="perSec">$599</span> goes home to Uzbekistan.</h2>
-  <div class="live">
-    <div><span>Sent since you opened this page</span><b class="uz-t" id="liveSent">$0</b></div>
-    <div><span>Taken by fees</span><b class="red-t" id="liveFees">$0</b></div>
-    <div><span>Taken by bad exchange rates</span><b class="red-t" id="liveFx">$0</b></div>
+<style>
+.hud{position:fixed;z-index:10;pointer-events:none}
+.hud *{pointer-events:auto}
+#hl{top:16px;left:18px}
+#hl .sc{display:inline-block;font-size:13px;font-weight:600;color:#0b0b10;background:var(--acc);padding:3px 10px;border-radius:99px}
+#hr{top:12px;right:18px;text-align:right}
+#odo{font-family:"Instrument Serif",Georgia,serif;font-size:clamp(28px,4.4vw,44px);line-height:1.05;font-variant-numeric:tabular-nums}
+#odo2{font-size:13px;color:var(--dim)}#odo2 b{font-weight:500;color:var(--ink)}
+#hb{left:0;right:0;bottom:14px;display:flex;flex-wrap:wrap;gap:10px 18px;justify-content:center;align-items:center;padding:0 12px}
+.pills,.auto{display:flex;gap:4px;background:color-mix(in srgb,var(--cb,#030a18) 72%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid color-mix(in srgb,var(--tint,#9fd3ff) 28%,transparent);transition:background-color 1.6s,border-color 1.6s;border-radius:99px;padding:4px}
+.pills button,.auto button{border:0;background:none;border-radius:99px;padding:8px 12px;min-height:36px;font-size:13px;color:var(--dim)}
+.pills button.on{background:color-mix(in srgb,var(--tint,#9fd3ff) 24%,transparent);color:var(--ink);transition:background-color 1.6s}
+.auto button.on{background:var(--acc);color:#0b0b10;font-weight:600}
+#msg{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);z-index:10;font-size:14px;color:var(--ink);background:color-mix(in srgb,var(--cb,#030a18) 85%,transparent);border:1px solid var(--line);border-radius:12px;padding:8px 14px;max-width:min(92vw,520px);text-align:center;opacity:0;transition:opacity .4s;pointer-events:none}
+#msg.show{opacity:1}
+#prog{position:fixed;left:0;top:0;height:2px;background:var(--acc);z-index:11;width:0}
+@media(max-width:640px){.pills button{padding:8px 11px}.pills button,.auto button{min-height:44px}#hb{bottom:calc(10px + env(safe-area-inset-bottom));gap:8px}#hl{top:12px;left:14px}#hr{top:50px;left:14px;right:14px;text-align:left}#odo{font-size:28px}#odo2{font-size:12.5px}}@media(max-width:480px){#hr.zero{visibility:hidden}#odo{font-size:min(28px,8vw)}#odo,#odo2{white-space:nowrap}#hb{gap:6px}.auto button,.pills button{padding-inline:clamp(8px,3vw,12px)}}#msg{bottom:var(--bb,72px)!important}
+</style>
+<div id="prog"></div>
+<div class="hud" id="hl"><div class="sc" id="scale">1 piksel = 10 km</div></div>
+<div class="hud" id="hr"><div id="odo">0 km</div><div id="odo2">Yer yuzasidan</div></div>
+<div class="hud" id="hb">
+  <button id="mbar" aria-expanded="false" aria-controls="menu" aria-label="Boblar va avtopilot"><span id="mname">Yerni tark etish</span><span id="mmode"></span><svg width="22" height="22" viewBox="0 0 22 22" fill="currentColor" aria-hidden="true"><circle cx="4" cy="11" r="1.8"/><circle cx="11" cy="11" r="1.8"/><circle cx="18" cy="11" r="1.8"/></svg></button>
+  <div id="menu">
+    <nav class="pills" id="pills" aria-label="Boblar"></nav>
+    <div class="auto" role="group" aria-label="Avtopilot">
+      <button data-m="cruise">Sekin</button><button data-m="warp">Tez</button><button data-m="light">Yorugʻlik tezligi</button>
+    </div>
   </div>
-  <p>About <b id="lostSec">$21</b> is lost <b>every second</b>. That's <b id="lostYear">$656 million</b> a year that never reaches families.</p>
-  <p class="note">Estimate: there is no public live feed, so this uses official numbers. $18.9B sent in 2025 (Central Bank of Uzbekistan). Russia → Uzbekistan costs 2.65% (0.84% fee + 1.81% exchange-rate margin, World Bank). Other countries use the world average of 6.36%, split the same way.</p>
-</section>
+</div>
+<div id="msg" role="status"></div>
 
-<section class="panel" data-t="0.36">
-  <small>step 1 — Dubai</small>
-  <h2>Dirhams become a stablecoin.</h2>
-  <p>You pay <span class="gold">AED</span> in a licensed app. You get the same value as a <span class="cyan">stablecoin</span>: digital money tied 1:1 to a real currency. Example: AE Coin, where 1 coin = 1 dirham.</p>
-</section>
+<style>
+.o{position:absolute;top:var(--py);z-index:20}
+.b{position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
+.earth canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+.earth{overflow:hidden;background:radial-gradient(circle at 85% 40%,#2f7fc8 0,#123d72 30%,#061733 55%,#040d20 80%);box-shadow:0 0 40px 14px rgba(110,180,255,.35),0 0 0 10px rgba(90,160,255,.12)}
+.moon{background:#0d0d0f;box-shadow:0 0 60px rgba(220,215,200,.08)}
+.sat{position:absolute;width:8px;height:8px;background:var(--sky);transform:translate(-50%,-50%) rotate(45deg)}
+.craft{position:absolute;width:9px;height:9px;background:var(--acc);transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 12px var(--acc)}
+.craft::after{content:"";position:absolute;inset:-8px;border:1px solid var(--acc);opacity:.6;animation:ping 2.4s ease-out infinite}
+@keyframes ping{to{inset:-22px;opacity:0}}
+.star{position:absolute;border-radius:50%;transform:translate(-50%,-50%)}
+.gal{position:absolute;border-radius:50%;transform:translate(-50%,-50%) rotate(-24deg);filter:blur(1.5px)}
+.vline{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed rgba(255,207,90,.45)}
+.zone{position:absolute;top:max(18%,var(--tt,0px));height:68%;border-radius:4px}
+.zone.belt{overflow:visible}.bf{position:absolute;left:0;top:-10%;height:120%;overflow:visible}
+.zone.haze{background:linear-gradient(90deg,transparent,rgba(150,190,255,.07) 6%,rgba(150,190,255,.07))}
+.zone.wall{background:linear-gradient(90deg,transparent,rgba(255,150,90,.25) 40%,rgba(255,190,120,.55));}
+.zone .zl{position:absolute;top:8px;left:12px;font-size:13px;color:var(--dim);white-space:nowrap}
+.card{position:absolute;width:210px;background:color-mix(in srgb,var(--cb,#030a18) 78%,transparent);background-clip:content-box;border-radius:0 6px 6px 0;padding-right:6px;border-left:1px solid rgba(230,235,255,.35);padding-left:10px;font-size:13px;line-height:1.4}
+.card.up{bottom:calc(100% - var(--py));display:flex;flex-direction:column;justify-content:flex-start}
+.card.dn{top:var(--py)}.card.sd{border-left:0}.card.cmp span,.grp.cmp li span{display:none}.card.cmp:not(.grp){width:max-content!important}.grp.cmp ul{gap:0;margin-top:0}.grp.cmp>s{display:none}.card{max-width:calc(100vw - 16px)}
+.card:not(.grp):has(>.pt){display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:10px;align-items:start;width:256px}.card.up:not(.grp):has(>.pt){align-content:end}.pt{width:44px;height:44px;margin-top:2px}.pt[data-ring]{width:62px;height:44px}.card:not(.grp):has(>.pt[data-ring]){grid-template-columns:62px minmax(0,1fr);width:274px}.grp .pt{float:left;margin-right:10px}
+.card b{display:block;font-family:"Instrument Serif",Georgia,serif;font-weight:400;font-size:22px;line-height:1.1;color:var(--ink)}
+.card s{display:block;text-decoration:none;color:var(--acc);font-size:12.5px;margin:2px 0 3px;font-variant-numeric:tabular-nums}
+.card span{color:var(--dim)}
+.grp{width:min(300px,calc(100vw - 20px))}.grp ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:7px}.grp li{display:grid;grid-template-columns:1fr auto;column-gap:10px}.grp i{font-style:normal;color:var(--ink);font-weight:500}.grp em{font-style:normal;color:var(--acc);font-variant-numeric:tabular-nums}.grp li span{grid-column:1/-1;font-size:12.5px}
+.card.big{border:0;padding:0;text-align:right;width:260px;transform:translateY(-50%);top:var(--py)}
+.note{position:absolute;width:min(440px,80vw);transform:translateX(-50%);font-family:"Instrument Serif",Georgia,serif;font-style:italic;font-size:clamp(22px,2.6vw,30px);line-height:1.2;color:#c3cbe0;text-align:center}
+.note.t{top:max(13%,var(--tt,0px))}.note.bt{bottom:max(13%,var(--bb,0px))}
+.gate{position:absolute;top:0;height:100%;display:flex;flex-direction:column;justify-content:center;padding:var(--pt,0) 5vw var(--pb,0)}
+.gate>*{max-width:min(30em,90vw)!important}.gate .x{font-family:"Instrument Serif",Georgia,serif;white-space:nowrap;font-size:calc(clamp(64px,11vw,150px)*var(--k,1));line-height:.9;color:var(--acc)}
+.gate h2{font-size:calc(clamp(34px,5vw,52px)*var(--k,1));line-height:1.05;margin:10px 0 14px}
+.gate p{font-size:calc(17px*var(--k,1));color:#c7d3ea;max-width:30em;margin:0 0 10px}
+.gate .k{font-size:14px;color:var(--dim)}
+.brk{position:absolute;top:calc(var(--py) - 34px);height:12px;border:1px solid var(--acc);border-bottom:0;min-width:2px}
+.brk em{position:absolute;bottom:18px;left:0;white-space:nowrap;font-size:12.5px;font-style:normal;color:var(--acc)}
+.end{position:absolute;top:0;height:100%;display:flex;flex-direction:column;justify-content:center;padding:var(--pt,0) 6vw var(--pb,0);background:radial-gradient(ellipse at 100% 50%,rgba(255,170,110,.55),rgba(190,90,60,.25) 30%,transparent 62%)}
+.end h2{font-size:calc(clamp(34px,6vw,72px)*var(--k,1));line-height:1;margin:0 0 calc(16px*var(--k,1))}
+.end p{font-size:calc(17px*var(--k,1));color:#d8dcea;max-width:30em;margin:0 0 calc(12px*var(--k,1))}.end.tight .xtra{display:none}
+.cta{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:center;margin-top:calc(18px*var(--k,1))}.end .pri{border:0;background:var(--acc);color:#120c04;font-weight:600;font-size:17px;border-radius:99px;padding:14px 26px;min-height:50px;box-shadow:0 0 40px rgba(255,190,90,.35)}.end .pri:hover{filter:brightness(1.07)}.end .sec{color:var(--ink);background:none;border:1px solid rgba(255,255,255,.3);border-radius:99px;padding:13px 20px;text-decoration:none;font-size:15px}.end .sec:hover{border-color:var(--ink)}.sharemsg{min-height:22px;margin-top:10px;font-size:14px;color:var(--acc)}.end .back{margin-top:18px;align-self:flex-start;border:0;background:none;color:var(--dim);font-size:14px;padding:8px 0;min-height:44px}.end .back:hover{color:var(--ink)}
+@media(max-height:600px){.end .pri{min-height:44px!important;padding:9px 16px!important;font-size:15px!important}.end .sec{padding:9px 14px!important;font-size:14px;min-height:44px}.end .cta{gap:8px}.sharemsg{min-height:0!important;margin-top:4px!important}}
+@media(max-height:480px){#hl{top:8px!important}#hr{top:6px!important;left:auto!important;right:14px!important;text-align:right!important;visibility:visible!important}#odo{font-size:24px}#odo2{font-size:12px}#hb{bottom:6px;gap:6px 10px}.pills,.auto{padding:2px}
+.hero h1,.end h2{font-size:calc(38px*var(--k,1));margin-bottom:calc(10px*var(--k,1))}.hero>*{max-width:500px}.hero .go,.hero .credit{margin-top:calc(10px*var(--k,1))}.end h2 br{display:none}.end p{max-width:44em}
+.gate .x{font-size:calc(54px*var(--k,1))}.gate h2{font-size:calc(30px*var(--k,1));margin:4px 0 8px}.gate>*{max-width:min(620px,90vw)!important}.gate .k{display:none}.sharemsg{margin-top:4px}.cta{margin-top:8px}}
+</style>
 
-<section class="panel right" data-t="0.44">
-  <small>step 2</small>
-  <h2>Now the money is just a message.</h2>
-  <p><b>"Send 1,000 to wallet 0x7f…a3"</b>, signed with a secret key so only you could have sent it.</p>
-  <p>A message is just data: ones and zeros.</p>
-</section>
+<style>
+#mbar{display:none}#menu{display:contents}
+@media(max-width:1040px),(max-height:480px){
+#hb{display:block;padding:0 14px;bottom:calc(12px + env(safe-area-inset-bottom))!important}
+#mbar{display:flex;align-items:center;gap:12px;width:100%;max-width:460px;margin:0 auto;min-height:52px;padding:0 22px;text-align:left;font-size:16px;border-radius:99px;border:1px solid color-mix(in srgb,var(--tint,#9fd3ff) 28%,transparent);background:color-mix(in srgb,var(--cb,#030a18) 78%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:border-color 1.6s}
+#mname{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#mmode{color:var(--acc);font-size:14px;white-space:nowrap}#mbar svg{flex:none;color:var(--dim)}
+#menu{display:none;position:absolute;left:14px;right:14px;bottom:calc(100% + 8px);max-width:460px;margin:0 auto;padding:8px;border-radius:30px;border:1px solid color-mix(in srgb,var(--tint,#9fd3ff) 28%,transparent);background:color-mix(in srgb,var(--cb,#030a18) 94%,#8fa8d8);box-shadow:0 12px 40px rgba(0,0,0,.5);max-height:calc(100vh - 90px);overflow-y:auto}
+#menu.open{display:block}
+#menu .pills{display:grid;grid-template-columns:minmax(0,1fr);gap:0}#menu .auto{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+#menu .pills,#menu .auto{background:none;backdrop-filter:none;-webkit-backdrop-filter:none;border-width:0;border-radius:0}#menu .pills{padding:0}#menu .auto{padding:8px 0 0;border-top:1px solid var(--line)}
+#menu button{min-height:44px;padding:0 14px;border-radius:99px;font-size:16px;color:var(--ink)}#menu .pills button{text-align:left}#menu .auto button{font-size:15px;white-space:nowrap;padding:0 4px;background:rgba(255,255,255,.06)}#menu .auto button.on{background:var(--acc);color:#0b0b10}}
+@media(max-height:480px){#hb{bottom:8px!important}#mbar{min-height:44px;max-width:380px}#menu{max-width:520px}#menu .pills{grid-template-columns:repeat(2,minmax(0,1fr))}#menu button{min-height:40px}}
+</style>
 
-<section class="panel" data-t="0.52">
-  <small>step 3 — under the sea</small>
-  <h2>It travels as light.</h2>
-  <p>Glass <span class="cyan">fiber optic cables</span> on the seabed carry it from the Gulf, through the Red Sea and the Suez Canal, into the Mediterranean.</p>
-</section>
+<script>
+{
+const AU=1.495978707e8, LY=9.4607e12, C=299792.458, MY=1e6*LY;
+/* Uzbek number style on every browser: 1 234 567,5 */
+const fmtN=(n,d=0)=>n.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d}).replace(/,/g,'\u00a0').replace('.',',');
+function fmtD(km){
+  if(km<1e6) return fmtN(Math.round(km))+' km';
+  if(km<1e9) return fmtN(km/1e6,1)+' million km';
+  if(km<3.5e11){const a=km/AU;return fmtN(a,a<10?2:a<100?1:0)+' a.b.'}
+  const ly=km/LY;
+  if(ly<1e6) return fmtN(ly,ly<10?2:ly<100?1:0)+' yorugʻlik yili';
+  if(ly<1e9) return fmtN(ly/1e6,ly<1e7?2:1)+' million yorugʻlik yili';
+  return fmtN(ly/1e9,1)+' milliard yorugʻlik yili';
+}
+function fmtT(s){
+  if(s<1) return fmtN(s*1000,1)+' ms';
+  if(s<60) return fmtN(s,s<10?2:1)+' soniya';
+  if(s<3600) return fmtN(s/60,1)+' daqiqa';
+  if(s<86400) return fmtN(s/3600,1)+' soat';
+  const y=s/31557600;
+  if(y<1) return fmtN(s/86400,1)+' kun';
+  if(y<1e6) return fmtN(y,y<10?2:0)+' yil';
+  if(y<1e9) return fmtN(y/1e6,1)+' million yil';
+  return fmtN(y/1e9,2)+' milliard yil';
+}
+/* how long ago the light arriving from here set out. Beyond the Milky Way space expands on the way, so distance (billions of light-years, today) is looked up in a table */
+const LOOK=[0.0,0.967,1.871,2.717,3.512,4.259,4.961,5.622,6.244,6.829,7.379,7.897,8.385,8.842,9.272,9.675,10.052,10.404,10.734,11.04,11.325,11.59,11.834,12.06,12.268,12.458,12.631,12.789,12.932,13.061,13.176,13.278,13.368,13.447,13.516,13.575,13.625,13.666,13.7,13.728,13.749,13.765,13.776,13.784,13.789,13.791,13.792];
+function lookback(c,km){
+  if(c.noLight){const g=Math.min(46,km/LY/1e9),i=Math.min(45,Math.floor(g));return (LOOK[i]+(LOOK[i+1]-LOOK[i])*(g-i))*1e9*31557600}
+  return Math.abs(km-(c.i===1||c.i===2?AU:0))/C;
+}
+function when(s){
+  const y=s/31557600;
+  if(y<1)return s<.0005?'hozirgi holatni koʻryapsiz':fmtT(s)+' oldingi holatni koʻryapsiz';
+  if(y<10000){const d=new Date(),n=Math.floor(d.getFullYear()+d.getMonth()/12-y);return n>0?n+'-yilni koʻryapsiz':'miloddan avvalgi '+(1-n)+'-yilni koʻryapsiz'}
+  if(y<1e6)return fmtN(Math.round(y/100)*100)+' yil oldingi holatni koʻryapsiz';
+  return (y<1e9?fmtN(y/1e6,1)+' million':fmtN(y/1e9,1)+' milliard')+' yil oldingi holatni koʻryapsiz';
+}
+const grad=(a,b)=>`radial-gradient(circle at 34% 34%,${a},${b} 72%)`;
 
-<section class="panel right" data-t="0.6">
-  <small>step 3 — over land</small>
-  <h2>Then across land to Tashkent.</h2>
-  <p>Through Europe's internet hubs, then east across Russia and Kazakhstan. This route: about <b id="km">12,000 km</b> in <b id="ms">0.06 s</b>.</p>
-  <p class="note">One typical route. Real paths change, because the network picks the fastest one by itself.</p>
-</section>
+/* Tesla Roadster: distance from the Sun today, from its orbit (a, e, period; perihelion fitted to JPL-based positions of Nov-Dec 2026) */
+const CAR=(()=>{const a=1.3251,e=.2559,M=2*Math.PI*(Date.now()-1806555082448)/(557.165*864e5);let E=M;for(let i=0;i<30;i++)E=M+e*Math.sin(E);return a*(1-e*Math.cos(E))})();
 
-<section class="panel center" data-t="0.725">
-  <small>inside the cable</small>
-  <h2>Thinner than a hair.</h2>
-  <p>The light bounces inside the glass and never escapes. A flash means <b>1</b>, darkness means <b>0</b>.<br>It moves at about <b>200,000 km per second</b>.</p>
-  <div class="bits">01000001 01000101 01000100 = "AED"</div>
-</section>
+/* ---------- the universe ---------- */
+const CH=[
+{name:'Yerni tark etish',scale:10,grpT:'Past orbita',unit:'1 piksel = 10 km',from:'Yer yuzasidan',bg:'#030a18',tint:'#6fb6ff',
+ objs:[
+  {d:-6371,t:'earth',s:12742},
+  {d:100,t:'sat',g:1,n:'Karman chizigʻi',note:'Koinot shu yerdan boshlanadi.'},
+  {d:390,t:'sat',g:1,n:'Tiangong',note:'Xitoyning kosmik stansiyasi.'},
+  {d:415,t:'sat',g:1,n:'Xalqaro kosmik stansiya',note:'2000-yildan beri unda doim odam bor.'},
+  {d:520,t:'sat',g:1,n:'Hubble',note:'1990-yildan beri orbitada.'},
+  {d:550,t:'sat',g:1,n:'Starlink',note:'Minglab sunʼiy yoʻldosh.'},
+  {d:20200,t:'sat',n:'GPS yoʻldoshlari',note:'Ularning soatlari nisbiylik nazariyasi boʻyicha tuzatiladi, aks holda xaritangiz kuniga ~10 km adashardi.'},
+  {d:35786,t:'sat',n:'Geostatsionar orbita',note:'Kuniga bir aylanadi, shuning uchun bir nuqta ustida turadi. Ob-havo va televideniye.'},
+  {d:378029,t:'body',k:'moon',s:3474,pk:1,n:'Oy',dist:'384 400 km (markazdan markazgacha)',note:'Oʻrtacha masofa. Uning nuri sizga 1,3 soniyada yetib keladi.'},
+  {d:400171,t:'craft',n:'Apollo 13',dist:'400 171 km',note:'1970-yildan 2026-yil apreligacha inson uzoqlik rekordi.'},
+  {d:406771,t:'craft',n:'Artemis II',dist:'406 771 km',note:'2026-yil 6-aprel: odamlar Yerdan hech qachon bunchalik uzoqlashmagan.'},
+ ],
+ notes:[
+  {d:7000,x:'Biz uchirgan deyarli hamma narsa ana shu yupqa qatlamda. Shu paytgacha yashagan barcha odamlar, 28 kishidan tashqari, uning ichida qolgan.',bt:1},
+  {d:12000,x:'Siz hozir Yerning kengligicha yoʻl bosdingiz.'},
+  {d:60000,x:'Oygacha hali 32 000 pikselga yaqin bor. Oraliqda quyosh nuridan boshqa hech narsa yoʻq.'},
+  {d:100000,x:'Yorugʻlik bu yergacha soniyaning uchdan birida yetib keldi.'},
+  {d:150000,x:'Apollo ekipajlari bu masofani taxminan uch kunda bosib oʻtgan.'},
+  {d:210000,x:'Taxminan yarim yoʻl. Hali ham hech narsa yoʻq.'},
+  {d:260000,x:'Surishdan charchadingizmi? Avtopilot ekranning pastida.'},
+  {d:320000,x:'Quyosh tizimidagi qolgan barcha sayyoralarni yonma-yon tizsangiz, ular Yer bilan Oy orasiga zoʻrgʻa sigʻadi.'},
+  {d:392000,x:'Oyning orqa tomonidan narida. Bu yergacha faqat ikki ekipaj kelgan.'},
+ ]},
+{name:'Sayyoralar',scale:1e5,unit:'1 piksel = 100 000 km',from:'Quyoshdan',bg:'#0f0905',tint:'#ffb238',grpT:'Uyimiz',grpS:'Yer, Oy va Uebb, hammasi 15 piksel ichida',
+ gate:{x:'×10 000',h:'Uzoqlashtiramiz',p:['Endi har bir piksel 100 000 km. Yerning eni pikselning oʻndan biricha, butun birinchi bob esa (Yerdan Oygacha) 4 pikselga sigʻadi.','Endi Quyoshning oʻrtasidan qaytadan boshlaymiz.']},
+ objs:[
+  {d:0,t:'body',s:1392700,c:['#fff6d8','#ffb238'],glow:'0 0 60px 24px rgba(255,170,60,.45),0 0 200px 80px rgba(255,120,40,.15)',pk:11,n:'Quyosh',dist:'eni 14 piksel',note:'Quyosh tizimidagi butun massaning 99,8 foizi shunda.'},
+  {d:6.9e6,t:'craft',n:'Parker quyosh zondi',note:'Quyosh yonidan ~690 000 km/soat tezlikda oʻtadi: inson yasagan eng tez narsa.'},
+  {d:57.9e6,t:'body',s:4879,c:['#c9c2b8','#6e665c'],pk:2,n:'Merkuriy'},
+  {d:108.2e6,t:'body',s:12104,c:['#f3e3b8','#b8925a'],pk:3,n:'Venera',note:'Eng issiq sayyora, garchi Merkuriy yaqinroq boʻlsa ham.'},
+  {d:149.6e6,t:'body',g:1,s:12742,c:['#8fd0ff','#1f5fb0'],pk:0,n:'Yer',gd:'Quyoshdan 1 a.b.',note:'Siz shu yerdasiz. Quyosh nuri 8 daqiqa 20 soniyada yetib keladi.'},
+  {d:149.6e6+384400,t:'sat',g:1,n:'Oy',gd:'Yerdan 4 px',note:'Butun birinchi bob shu oraliqqa sigʻadi.'},
+  {d:149.6e6+1.5e6,t:'craft',g:1,n:'Jeyms Uebb teleskopi',gd:'Yerdan 15 px',note:'1,5 million km uzoqlikdagi L2 nuqtasida turibdi.'},
+  {d:CAR*AU,t:'sat',col:'#ff4338',n:'Tesla Roadster',dist:fmtN(CAR,2)+' a.b., bugungi holat',note:'Ha, rostdan. 2018-yilda rulida maneken bilan uchirilgan. U hali ham harakatda, shuning uchun bu nuqta joyini oʻzgartiradi.'},
+  {d:227.9e6,t:'body',s:6779,c:['#ff9a6a','#a3401f'],pk:4,n:'Mars',note:'Curiosity va Perseverance hozir u yerda yurib yuribdi.'},
+  {d:413.7e6,t:'body',s:940,c:['#bbb','#666'],pk:10,n:'Serera',note:'Eng katta asteroid. Dawn hali ham orbitada, 2018-yildan beri jim.'},
+  {d:778.5e6,t:'body',s:139820,c:['#f2d7b0','#a8754b'],pk:5,n:'Yupiter',note:'Juno 2016-yildan beri uning atrofida aylanadi.'},
+  {d:1433.5e6,t:'body',s:116460,c:['#f5e4b8','#b89a5e'],ring:1,pk:6,n:'Saturn',note:'Cassini 2017-yilda yoʻldoshlarni ifloslantirmasligi uchun unga shoʻngʻib ketgan.'},
+  {d:2872.5e6,t:'body',s:50724,c:['#cdf4f5','#5fb3c0'],pk:7,n:'Uran',note:'Faqat bir marta tashrif buyurilgan: Voyager 2, 1986-yil.'},
+  {d:4495.1e6,t:'body',s:49244,c:['#8fb5ff','#2e4fb8'],pk:8,n:'Neptun',note:'Bu yerga ham bir marta, 1989-yilda Voyager 2 kelgan. Quyosh nuri bu yergacha 4 soatda yetadi.'},
+ ],
+ zones:[{a:2.2*AU,b:3.2*AU,k:'belt',n:'Asteroidlar kamari'}],
+ notes:[
+  {d:30e6,x:'Hali birinchi sayyoraga yetmadik, lekin bu yer har qanday pechdan issiq.'},
+  {d:390e6,x:'Kinolardagidan farqli, asteroidlar kamaridan uchib oʻtib, birorta ham asteroid koʻrmasligingiz mumkin.',bt:1},
+  {d:550e6,x:'Bundan keyin sayyoralar orasidagi masofa juda kattalashadi.'},
+  {d:1100e6,x:'Saturn Yupiterdan deyarli Yupiter Quyoshdan qancha uzoq boʻlsa, shuncha uzoq.'},
+  {d:2100e6,x:'Uran Saturndan ikki barobar uzoqda.'},
+  {d:3700e6,x:'Yerdan yuborilgan radio xabar bu yergacha taxminan 4 soatda yetib keladi.'},
+ ]},
+{name:'Quyoshdan uzoqlashish',scale:1e7,unit:'1 piksel = 10 million km',from:'Quyoshdan',bg:'#04070f',tint:'#a9c8ff',
+ gate:{x:'×100',h:'Yana uzoqlashtiramiz',p:['Endi har bir piksel 10 million kilometr. Oldingi bobdagi barcha sayyoralar birinchi 450 pikselga sigʻadi.','Bizning kosmik apparatlarimiz shu yerda. Hammasi. Undan keyin esa hech narsa yoʻq.']},
+ objs:[
+  {d:149.6e6,t:'body',s:3e6,c:['#8fd0ff','#1f5fb0'],pk:0,n:'Yer',dist:'15-piksel'},
+  {d:4495.1e6,t:'body',s:3e6,c:['#8fb5ff','#2e4fb8'],pk:8,n:'Neptun'},
+  {d:5906e6,t:'body',s:2e6,c:['#e9d6c0','#8a6c52'],pk:9,n:'Pluton',note:'New Horizons 2015-yilda yonidan uchib oʻtgan.'},
+  {d:44.6*AU,t:'sat',n:'Arrokot',note:'Shu paytgacha tashrif buyurilgan eng uzoq jism: 2019-yilning Yangi yil kuni.'},
+  {d:66*AU,t:'craft',n:'New Horizons',dist:'~66 a.b.',note:'2026-yil iyunida 321 kunlik uyqudan uygʻondi, hali ham ishlayapti.'},
+  {d:94*AU,t:'line',n:'Zarba chegarasi',note:'Quyosh shamoli shu yerda keskin sekinlashadi.'},
+  {d:117*AU,t:'craft',n:'Pioneer 11',dist:'~117 a.b. (taxminan)',note:'1995-yildan beri jim.'},
+  {d:121*AU,t:'line',n:'Geliopauza',note:'Quyosh shamolining chegarasi. Voyager 1 uni 2012-yilda kesib oʻtdi: yulduzlararo fazo.'},
+  {d:140*AU,t:'craft',n:'Pioneer 10',dist:'~140 a.b. (taxminan)',note:'2003-yildan beri jim, Aldebaran tomon suzib bormoqda.'},
+  {d:21.6e9,t:'craft',n:'Voyager 2',dist:'~21,6 milliard km',note:'2035-yilda Yerdan bir yorugʻlik kuni uzoqlikda boʻladi.'},
+  {d:25.9e9,t:'craft',n:'Voyager 1',dist:'25,9 milliard km · bir yorugʻlik kuni',note:'2026-yil 18-noyabr: inson yasagan narsalardan birinchi boʻlib toʻliq bir yorugʻlik kuni uzoqlashdi. 1977-yilda uchirilgan.'},
+  {d:937*AU,t:'body',s:1.5e6,c:['#e8a08a','#7a3626'],pk:12,n:'Sedna (eng uzoq nuqtasida)',note:'Bir aylanishi 11 000 yildan koʻproq davom etadigan mitti sayyora.'},
+ ],
+ zones:[{a:30*AU,b:50*AU,k:'belt',icy:1,n:'Koyper kamari'},{a:2000*AU,b:2070*AU,k:'haze',n:'Oort buluti boshlanadi →'}],
+ notes:[
+  {d:35e9,x:'Insoniyat yasagan hamma narsa endi orqangizda qoldi.'},
+  {d:55e9,x:'Siz bir necha soniya oldin turgan joyga yetish uchun Voyager 1 ga qirq toʻqqiz yil kerak boʻldi.',bt:1},
+  {d:90e9,x:'Bu masshtabda yorugʻlik soniyasiga 0,03 piksel tezlikda emaklaydi.'},
+  {d:190e9,x:'Bu yerda ham osmondagi eng yorqin narsa Quyosh. Lekin endi u shunchaki bir yulduz.'},
+  {d:250e9,x:'Voyager 1 Oort bulutiga taxminan 300 yildan keyin yetib boradi.',bt:1},
+ ]},
+{name:'Yaqin yulduzlar',scale:0.01*LY,unit:'1 piksel = 0,01 yorugʻlik yili',from:'Quyoshdan',bg:'#05060c',tint:'#e8ecff',
+ gate:{x:'×9 461',h:'Yorugʻlik yillari',p:['Endi har bir piksel yorugʻlik yilining yuzdan biri (95 milliard km). Ellik yil uchgan Voyager 1 Quyoshdan pikselning chorak qismicha uzoqda.','Bu yerda masofani yorugʻlik uni necha vaqtda bosib oʻtishi bilan oʻlchashadi.']},
+ objs:[
+  {d:25.9e9,t:'craft',n:'Voyager 1',dist:'chorak piksel',note:'Har bir zond, har bir sunʼiy yoʻldosh, har bir inson: hammasi shu bitta piksel ichida.'},
+  {d:0.26*LY,t:'sat',n:'Erta start',dist:'0,26 yorugʻlik yili',note:'Agar Voyager 1 Buyuk piramida qurilgan paytda uchirilganida, hozir taxminan shu yerda boʻlardi.'},
+  {d:4.24*LY,t:'star',r:7,c:'#ff8a5c',n:'Proksima Sentavr',note:'Eng yaqin yulduz. Hayot uchun qulay zonasida kamida bitta Yer kattaligidagi sayyora bor.'},
+  {d:4.37*LY,t:'star',r:10,c:'#fff3d6',n:'Alfa Sentavr A va B',note:'Quyoshga oʻxshash juftlik. Janubiy yarimshardan koʻrinadi.'},
+  {d:5.96*LY,t:'star',r:6,c:'#ff7b55',n:'Barnard yulduzi'},
+  {d:8.6*LY,t:'star',r:12,c:'#cfe3ff',n:'Sirius',note:'Tungi osmonimizdagi eng yorqin yulduz.'},
+  {d:10.3*LY,t:'star',r:6,c:'#ff8a5c',n:'Ross 248',note:'Voyager 2 taxminan 40 000 yildan keyin undan 1,7 yorugʻlik yili narida oʻtadi.'},
+  {d:11.9*LY,t:'star',r:8,c:'#ffe8b0',n:'Tau Kita'},
+  {d:17.1*LY,t:'star',r:6,c:'#ff9a6a',n:'Gliese 445',note:'Taxminan 40 000 yildan keyin Voyager 1 unga 1,6 yorugʻlik yiligacha yaqinlashadi.'},
+  {d:25*LY,t:'star',r:11,c:'#dbe9ff',n:'Vega'},
+  {d:36.7*LY,t:'star',r:11,c:'#ffb36b',n:'Arktur'},
+  {d:40.7*LY,t:'star',r:6,c:'#ff6a4a',n:'TRAPPIST-1',note:'Bitta kichik yulduz atrofida Yer kattaligidagi yettita sayyora.'},
+  {d:52*LY,t:'craft',n:'Aresibo xabari',dist:'52 yorugʻlik yili',note:'1974-yilda koinotga yuborilgan. U hozir shu yerda.'},
+  {d:65*LY,t:'star',r:12,c:'#ff9256',n:'Aldebaran',note:'Pioneer 10 shu tomonga ketyapti. Yetib borishiga taxminan 2 million yil bor.'},
+  {d:100*LY,t:'line',n:'Radio pufagimiz',note:'Eng birinchi radio eshittirishlar taxminan shu yergacha yetib kelgan. Undan naridagilar biz haqimizda hech narsa eshitmagan.'},
+  {d:444*LY,t:'gal',w:60,h:34,c:'rgba(170,200,255,.75)',n:'Hulkar',note:'Issiq havorang yulduzlarning yosh toʻdasi, «Yetti opa-singil».'},
+  {d:550*LY,t:'star',r:18,c:'#ff6b3d',n:'Betelgeyze',dist:'~550 yorugʻlik yili',note:'Bir kun portlaydigan qizil oʻta gigant. Balki ertaga, balki 100 000 yildan keyin.'},
+ ],
+ zones:[{a:0.0316*LY,b:1.5*LY,k:'haze',n:'Oort buluti'}],
+ notes:[
+  {d:30*LY,x:'Bu yerdan nur 1990-yillarning oʻrtasida yoʻlga chiqqan, oʻshanda koʻpchilik hali internetga kirmagan edi.'},
+  {d:150*LY,x:'Siz oʻtgan har bir piksel 95 milliard km. Ularning koʻpida hech narsa yoʻq.'},
+  {d:250*LY,x:'Oddiy koʻz bilan koʻrinadigan yulduzlarning aksariyati shu oraliqda.',bt:1},
+  {d:350*LY,x:'Bu yerdan nur 1670-yillarda chiqqan: oʻshanda Ole Rømer birinchi boʻlib yorugʻlikning tezligi borligini koʻrsatgan.'},
+ ]},
+{name:'Somon yoʻli',scale:100*LY,unit:'1 piksel = 100 yorugʻlik yili',from:'Quyoshdan',bg:'#0a0712',tint:'#ff9ec4',
+ gate:{x:'×10 000',h:'Galaktika',p:['Endi har bir piksel 100 yorugʻlik yili. Butun oldingi bob (550 yorugʻlik yili) 6 pikselga ham yetmaydi.','Biz bir necha yuz milliard yulduzdan iborat diskda yashaymiz. Undan keyin haqiqiy boʻshliq boshlanadi.']},
+ objs:[
+  {d:550*LY,t:'star',r:4,c:'#ff6b3d',n:'Betelgeyze',dist:'5,5 piksel'},
+  {d:1344*LY,t:'gal',w:22,h:16,c:'rgba(255,130,170,.8)',n:'Orion tumanligi',note:'Yangi yulduzlar tugʻiladigan beshik.'},
+  {d:6500*LY,t:'gal',w:14,h:10,c:'rgba(160,220,255,.85)',n:'Qisqichbaqa tumanligi',note:'Odamlar 1054-yilda koʻrgan oʻta yangi yulduz qoldiqlari.'},
+  {d:22200*LY,t:'star',r:7,c:'#fff3d6',n:'M13',note:'Aresibo xabari yuborilgan manzil. Xabar taxminan 22 000 yilda yetib boradi.'},
+  {d:26670*LY,t:'star',r:10,c:'#ffd27a',glow:'0 0 30px 10px rgba(255,200,120,.5)',n:'Qavs A*',note:'Galaktika markazidagi qora tuynuk: Quyoshdan 4 million marta ogʻir. Biz uni oxirgi muzlik davridagi holatida koʻramiz.'},
+  {d:76000*LY,t:'line',n:'Diskning narigi cheti',dist:'~76 000 yorugʻlik yili',note:'Somon yoʻli tugaydi. Undan narida galaktikalararo fazo.'},
+  {d:160000*LY,t:'gal',w:40,h:24,c:'rgba(200,210,255,.7)',n:'Katta Magellan buluti',note:'Bizning galaktikamiz atrofida aylanuvchi kichik galaktika.'},
+  {d:200000*LY,t:'gal',w:26,h:16,c:'rgba(200,210,255,.6)',n:'Kichik Magellan buluti'},
+  {d:2.5e6*LY,t:'gal',w:120,h:40,c:'rgba(255,225,190,.8)',n:'Andromeda',note:'Eng yaqin katta galaktika, trillion yulduz, biz tomonga kelyapti. Toʻqnashuv ~4,5 milliard yildan keyin.'},
+ ],
+ zones:[{a:0,b:76000*LY,k:'haze',n:'Somon yoʻli'}],
+ notes:[
+  {d:115000*LY,x:'Butun Somon yoʻli oʻsha birinchi 760 pikselga sigʻadi, hatto galaktikaning ham koʻp qismi boʻsh.',bt:1},
+  {d:300000*LY,x:'Galaktikalararo fazoga xush kelibsiz. Bu yerga nisbatan yulduzlar orasi tiqilinch koʻrinadi.'},
+  {d:800000*LY,x:'Hech narsa. Har kub metrda bir necha atom.',bt:1},
+  {d:1.4e6*LY,x:'Andromedadan bizga yetib kelayotgan nur inson turi paydo boʻlishidan oldin yoʻlga chiqqan.'},
+  {d:2.0e6*LY,x:'Hali ham ketyapmiz.',bt:1},
+ ]},
+{name:'Hamma narsa',scale:MY,unit:'1 piksel = 1 million yorugʻlik yili',from:'Somon yoʻlidan',bg:'#020204',tint:'#ff9a5c',noLight:1,
+ gate:{x:'×100 000',h:'Koinot',p:['Endi har bir piksel million yorugʻlik yili. Butun Somon yoʻli pikselning oʻndan biricha, Andromeda esa 2,5 piksel narida.','Soʻnggi masofa.']},
+ objs:[
+  {d:2.5e6*LY,t:'gal',w:8,h:4,c:'rgba(255,225,190,.9)',n:'Andromeda',dist:'2,5 piksel'},
+  {d:54e6*LY,t:'gal',w:26,h:16,c:'rgba(255,230,200,.7)',n:'Sunbula toʻdasi',note:'Mingdan ortiq galaktika.'},
+  {d:250e6*LY,t:'line',n:'Laniakea',dist:'eni ~520 million yorugʻlik yili',note:'Bizning oʻta toʻdamiz: 100 000 galaktika, hammasi bitta nuqta tomon oqmoqda.'},
+  {d:321e6*LY,t:'gal',w:30,h:20,c:'rgba(230,220,255,.6)',n:'Veronika Sochlari toʻdasi',note:'Qorongʻi materiya birinchi marta shu yerda, 1933-yilda payqalgan.'},
+  {d:1e9*LY,t:'gal',w:60,h:14,c:'rgba(200,210,255,.45)',n:'Sloan Buyuk devori',note:'Maʼlum eng katta tuzilmalardan biri: uzunligi milliard yorugʻlik yilidan oshadigan galaktikalar qatlami.'},
+  {d:13.8e9*LY,t:'line',n:'13,8 milliard yorugʻlik yili',note:'Katta portlashdan beri yorugʻlik bosib oʻta olgan masofa. Lekin fazo choʻzilishda davom etgan, shuning uchun chegara uzoqroqda.'},
+  {d:34e9*LY,t:'craft',n:'JADES-GS-z14-0',dist:'~34 milliard yorugʻlik yili (bugun)',note:'Maʼlum eng uzoq galaktikalardan biri. Biz uni Katta portlashdan 300 million yil keyingi holatida koʻramiz.'},
+ ],
+ zones:[{a:44.5e9*LY,b:46.5e9*LY,k:'wall',n:'Kosmik mikrotoʻlqinli fon: mavjud eng qadimgi yorugʻlik'}],
+ notes:[
+  {d:620e6*LY,x:'Galaktikalar toʻdalarda, toʻdalar esa iplarda joylashgan. Ular orasida eni yuzlab million yorugʻlik yili boʻlgan boʻshliqlar.',bt:1},
+  {d:200e6*LY,x:'Bu yerdan nur dinozavrlar tirik boʻlgan paytda yoʻlga chiqqan.'},
+  {d:3e9*LY,x:'Bu yerdan nur Yerdagi yagona hayot mikroblar boʻlgan paytda chiqqan.'},
+  {d:6e9*LY,x:'Bu yerdan nur Yer paydo boʻlishidan oldin yoʻlga chiqqan.'},
+  {d:8e9*LY,x:'Bu nuqtadan narida tungi osmondagi har bir nuqta yulduz emas, galaktika.',bt:1},
+  {d:20e9*LY,x:'Biz bu galaktikalarni hozirgi emas, avvalgi holatida koʻramiz.'},
+  {d:28e9*LY,x:'Bugun bu yerdan chiqqan nur bizga hech qachon yetib kelmaydi. Koinot juda tez kengaymoqda.',bt:1},
+ ]},
+];
 
-<section class="panel" data-t="0.82">
-  <small>step 4</small>
-  <h2>Computers around the world check it.</h2>
-  <p>The payment is copied to many computers in many countries. They all agree it's real, so <b>no one can fake it or spend it twice</b>. This takes seconds, not days.</p>
-</section>
+/* ---------- layout ---------- */
+const world=document.getElementById('world'),track=document.getElementById('track');
+let VW=innerWidth;
+let END_W=VW<900?VW:Math.max(900,VW);
+let X=0;
+CH.forEach((c,i)=>{
+  c.i=i;c.start=X;
+  c.introW=i===0?Math.round(Math.max(560,VW*.7)):Math.max(VW,VW<700?760:1100);
+  c.O=X+c.introW;
+  const ds=[...c.objs.map(o=>o.d),...(c.notes||[]).map(n=>n.d),...(c.zones||[]).map(z=>z.b)];
+  c.max=Math.max(...ds);
+  c.end=c.O+c.max/c.scale+(i===CH.length-1?0:1300);
+  X=c.end;
+});
+const endX=X;let TOTAL=X+END_W;
+world.style.width=TOTAL+'px';
+const px=(c,d)=>c.O+d/c.scale;
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
 
-<section class="panel right" data-t="0.89">
-  <small>step 5 — Andijan</small>
-  <h2>The family gets soʻm.</h2>
-  <p>A licensed partner in Uzbekistan turns the stablecoin into <span class="uz">soʻm</span>, straight onto a Humo or Uzcard card.</p>
-</section>
+let h='';
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function belt(w,icy){
+  const R=rng(Math.round(w)),pal=icy?['#cfdcef','#a7b7cf','#e6cdbd','#8fa3bf']:['#c3b49b','#8f8576','#ddd0ba','#a3907a','#6f665c'];
+  const n=Math.round(w*(icy?.55:.38));let c='';
+  for(let i=0;i<n;i++){
+    let u=R();if(R()>Math.pow(Math.sin(Math.PI*u),.7))u=R();
+    const g=(R()+R()+R()+R()-2)/2;const y=50+g*38;
+    const r=(.45+2.3*Math.pow(R(),5)).toFixed(2),o=(.3+.65*R()).toFixed(2);
+    c+=`<circle cx="${(u*w).toFixed(1)}" cy="${y.toFixed(1)}%" r="${r}" fill="${pal[(R()*pal.length)|0]}" opacity="${o}"/>`;
+  }
+  return `<svg class="bf" width="${w}" height="100%" aria-hidden="true">${c}</svg>`;
+}
+CH.forEach(c=>{
+  if(c.gate){
+    h+=`<section class="gate" style="left:${c.start}px;width:${c.introW}px"><div class="x">${c.gate.x}</div><h2>${c.gate.h}</h2>${c.gate.p.map(p=>`<p>${p}</p>`).join('')}<div class="k">${c.unit} · ${c.i+1}-bob, jami ${CH.length}</div></section>`;
+  }
+  (c.zones||[]).forEach(z=>{
+    const a=px(c,z.a),w=Math.max(2,(z.b-z.a)/c.scale);
+    h+=`<div class="zone ${z.k}" style="left:${a}px;width:${w}px">${z.k==='belt'?belt(w,z.icy):''}<div class="zl">${z.n}</div></div>`;
+  });
 
-<section class="panel center" data-t="0.95">
-  <small>old way vs. my aim</small>
-  <h2>Same money. Less lost.</h2>
-  <div class="cmp">
-    <div class="row old"><span>Today, world average <b>6.36% · can take days</b></span><div class="track"><div class="fill"></div></div></div>
-    <div class="row new"><span>My target <b>under 1% · under a minute</b></span><div class="track"><div class="fill"></div></div></div>
-  </div>
-  <p>A worker sending $250 a month loses about <b>$190 a year</b> at 6.36%. That's school books, winter coats, a gas bill.</p>
-</section>
+  c.objs.slice().sort((a,b)=>a.d-b.d).forEach(o=>{
+    const x=px(c,o.d);
+    let el='',r=0;
+    if(o.t==='earth'){const s=o.s/c.scale;h+=`<div class="o" style="left:${x}px;z-index:0"><div class="b earth" style="width:${s}px;height:${s}px"><canvas id="globe"></canvas></div></div>`;return}
+    if(o.t==='body'){
+      const s=Math.max(3,o.s/c.scale);r=s/2;
+      const bg=o.k==='moon'?'':`background:${grad(o.c[0],o.c[1])};`;
+      if(o.k==='moon'){el=`<div class="b moon" style="width:${s}px;height:${s}px"><canvas data-k="1" data-big="1" data-t="2.4" data-l="1" style="width:100%;height:100%;display:block"></canvas></div>`}
+      const sh=o.glow?`box-shadow:${o.glow};`:(s<8?'box-shadow:0 0 0 5px rgba(255,255,255,.06),0 0 10px rgba(255,255,255,.25);':'');
+      if(o.k!=='moon')el=`<div class="b ${o.k||''}" style="width:${s}px;height:${s}px;${bg}${sh}"></div>`;
+      if(o.ring) el+=`<div class="b" style="width:${s*2.3}px;height:${s*.55}px;border:2px solid rgba(230,210,160,.55);transform:translate(-50%,-50%) rotate(-12deg)"></div>`;
+    }
+    if(o.t==='sat') el=`<div class="sat"${o.col?` style="background:${o.col};box-shadow:0 0 12px ${o.col}"`:''}></div>`;
+    if(o.t==='craft') el='<div class="craft"></div>';
+    if(o.t==='star'){r=o.r;el=`<div class="star" style="width:${o.r}px;height:${o.r}px;background:${o.c};box-shadow:${o.glow||`0 0 ${o.r*1.6}px ${o.r/3}px ${o.c}`}"></div>`}
+    if(o.t==='gal'){r=o.h/2;el=`<div class="gal" style="width:${o.w}px;height:${o.h}px;background:radial-gradient(ellipse,#fff 0,${o.c} 30%,transparent 70%)"></div>`}
+    if(o.g){(c.grp=c.grp||[]).push(o);if(o.t==='sat')el='<div class="sat" style="width:5px;height:5px"></div>';h+=`<div class="o" style="left:${x}px">${el}</div>`;return}
+    const dist=o.dist||fmtD(o.d);
+    const pic=o.pk!=null&&o.t==='body'&&o.k!=='moon'?`<canvas class="pt" data-k="${o.pk}" data-s="44"${o.ring?' data-ring="1"':''}></canvas>`:'';
+    const body=`${pic}<div><b>${esc(o.n)}</b><s>${esc(dist)}</s>${o.note?`<span>${esc(o.note)}</span>`:''}</div>`;
+    if(o.t==='line'){
+      h+=`<div class="vline" style="left:${x}px"></div><div class="card lc" data-x="${x}" data-r="8" style="left:${x}px;border:0;padding-left:10px">${body}</div>`;
+      return;
+    }
+    if(r>300){
+      h+=`<div class="o" style="left:${x}px">${el}</div><div class="card big" style="left:${x-r-300}px"><b style="font-size:34px">${esc(o.n)}</b><s>${esc(dist)}</s><span>${esc(o.note||'')}</span></div>`;
+      return;
+    }
+    h+=`<div class="o" style="left:${x}px">${el}</div><div class="card" data-x="${x}" data-r="${Math.max(r,6)}" style="left:${x}px">${body}</div>`;
+  });
+  if(c.grp){const x0=px(c,c.grp[0].d);h+=`<div class="card grp" data-x="${x0}" data-r="6" style="left:${x0}px">${c.grp.find(o=>o.pk===0)?'<canvas class="pt gp" data-k="0" data-s="44" data-t="2.2"></canvas>':''}<b>${c.grpT}</b><s>${c.grpS||`Hammasi yerdan ${fmtN(c.grp.at(-1).d/c.scale)} piksel ichida`}</s><ul>${c.grp.map(o=>`<li><i>${esc(o.n)}</i><em>${esc(o.gd||fmtN(o.d)+' km')}</em><span>${esc(o.note)}</span></li>`).join('')}</ul></div>`}
+  (c.notes||[]).forEach(n=>{h+=`<div class="note ${n.bt?'bt':'t'}" style="left:${px(c,n.d)}px">${n.x}</div>`});
+  if(c.i>1){
+    const p=CH[c.i-1],w=p.max/c.scale;
+    h+=`<div class="brk" style="left:${c.O}px;width:${Math.max(2,w)}px"><em>← butun oldingi bob (${w<1?'bir pikseldan kam':fmtN(w)+' px'})</em></div>`;
+  }
+});
+const totalPx=46.5e9*LY;
+const screenLy=totalPx/10/96*0.0254/1000/LY;
+h+=`<section class="end" style="left:${endX}px;width:${END_W}px">
+<h2>Biz koʻra oladigan <br>narsalar chegarasi.</h2>
+<p>Kuzatiladigan koinot har tomonga taxminan 46,5 milliard yorugʻlik yili choʻzilgan. Undan naridagi yorugʻlik bizga yetib kelishga hali ulgurmagan.</p>
+<p>Bu yerdagi shuʼla mavjud eng qadimgi yorugʻlik. U 13,8 milliard yil oldin, hali birorta yulduz yoʻq paytda yoʻlga chiqqan.</p>
+<p>Siz uni ${fmtN(Math.round(TOTAL))} pikselda bosib oʻtdingiz.</p>
+<p class="xtra">Birinchi bob masshtabida (har piksel oʻn kilometr) bu sahifa uchun eni taxminan ${fmtN(screenLy)} yorugʻlik yili boʻlgan ekran kerak boʻlardi.</p>
+<div class="cta"><button id="share" class="pri">Sayohatni ulashish</button><button class="sec" id="home">Yerga qaytish</button><a class="sec" href="/maqsad">Mening maqsadim</a></div><div class="sharemsg" id="sharemsg" role="status"></div></section>`;
+world.insertAdjacentHTML('beforeend',h);
 
-<section class="panel center" data-t="1">
-  <small>that's my aim</small>
-  <h2>Cheap and instant money home. For every Uzbek family.</h2>
-  <p>It isn't built yet, but the law is ready. The UAE allows licensed dirham stablecoins, and Uzbekistan opened a stablecoin payment sandbox on 1 January 2026.<br><b>— Beckzodiy</b></p>
-  <div class="btns">
-    <button id="again">Again ↑</button>
-    <a href="https://github.com/beckzodiy" target="_blank" rel="noopener">GitHub</a>
-  </div>
-  <p class="note">Sources: Central Bank of Uzbekistan (remittances 2025, migrant workers); World Bank Remittance Prices Worldwide (average cost, Sept 2025; bank cost, Q3 2025).</p>
-</section>
+/* ---------- HUD ---------- */
+const $=id=>document.getElementById(id);
+$('pills').innerHTML=CH.map((c,i)=>`<button data-i="${i}" title="${esc(c.name)}">${esc(c.name)}</button>`).join('');
+const curCh=x=>{for(let i=CH.length-1;i>=0;i--)if(x>=CH[i].start)return CH[i];return CH[0]};
+let lastCh=-1,scrolled=0,prevSL=0;
+function hud(){
+  const sl=track.scrollLeft,x=sl+VW/2;
+  scrolled+=Math.abs(sl-prevSL);prevSL=sl;
+  const c=curCh(x);
+  if(c.i!==lastCh){
+    lastCh=c.i;document.body.style.backgroundColor=c.bg;document.body.style.setProperty('--cb',c.bg);document.body.style.setProperty('--tint',c.tint);
+    $('scale').textContent=c.unit;$('mname').textContent=c.name;$('odo2').dataset.f=c.from;
+    document.querySelectorAll('#pills button').forEach((b,i)=>b.classList.toggle('on',i===c.i));
+  }
+  let km=Math.max(0,(Math.min(x,c.end)-c.O)*c.scale);
+  if(x>=endX){km=46.5e9*LY}
+  $('odo').textContent=fmtD(km);$('hr').classList.toggle('zero',km<=0);
+  const nar=innerWidth<390,see=when(lookback(c,km));
+  $('odo2').innerHTML=km<=0?c.from:nar?`<b>${see}</b>`:`${c.from} · <b>${see}</b>`;
+  $('prog').style.width=(Math.min(1,Math.max(0,(x-c.start)/(c.end-c.start)))*100)+'%';
+  if(window.bzTrack){ /* visit stats: farthest point reached on this visit */
+    const end=x>=endX;let far=null;
+    if(!end)for(const o of c.objs){if(o.n&&o.d<=km&&(!far||o.d>far.d))far=o}
+    window.bzTrack.progress(TOTAL>VW?Math.min(100,Math.round(sl/(TOTAL-VW)*100)):100,Math.round(x),km,end?CH.length:c.i,end?'Koinot chegarasi':far?far.n:c.name);
+  }
+}
 
-<div class="city-card" id="cityCard"></div>
+/* ---------- sky ---------- */
+const cv=$('sky'),cx=cv.getContext('2d');let W,H,stars=[];
+function sizeSky(){
+  const r=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*r;cv.height=H*r;cx.setTransform(r,0,0,r,0,0);
+  stars=[];const n=Math.round(W*H/2600);
+  for(let i=0;i<n;i++){const z=Math.random();stars.push({x:Math.random()*W,y:Math.random()*H,r:z<.92?Math.random()*.9+.3:Math.random()*1.4+.9,a:Math.random()*.6+.25,f:z<.6?.004:z<.9?.012:.03})}
+}
+function drawSky(){
+  cx.clearRect(0,0,W,H);const sl=track.scrollLeft;
+  for(const s of stars){let x=(s.x-sl*s.f)%W;if(x<0)x+=W;cx.globalAlpha=s.a;cx.fillStyle='#e8eeff';cx.beginPath();cx.arc(x,s.y,s.r,0,6.283);cx.fill()}
+  cx.globalAlpha=1;
+}
+let raf=0;
+function onScroll(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;drawSky();hud()})}
+track.addEventListener('scroll',onScroll,{passive:true});
 
-<div class="nogl" id="nogl"><p>Your browser can't show 3D (WebGL).<br>My aim: make sending money home to Uzbekistan cheap and instant, using legal stablecoins.</p></div>
+/* ---------- input ---------- */
+track.addEventListener('wheel',e=>{
+  if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();stopAuto();track.scrollLeft+=e.deltaY*(e.deltaMode===1?40:e.deltaMode===2?VW:1)*1.4}
+  else if(Math.abs(e.deltaX)>2)stopAuto();
+},{passive:false});
+let tx0=0,ty0=0,py=0,ax=null,vy=0,coast=0,samp=[];
+function coastStep(){let t=performance.now();const step=n=>{const dt=Math.min(40,n-t);t=n;track.scrollLeft+=vy*dt;vy*=Math.pow(.955,dt/16.7);if(Math.abs(vy)>.03)coast=requestAnimationFrame(step);else coast=0};coast=requestAnimationFrame(step)}
+track.addEventListener('touchstart',e=>{const t=e.touches[0];tx0=t.clientX;ty0=py=t.clientY;ax=null;vy=0;samp=[];if(coast){cancelAnimationFrame(coast);coast=0}stopAuto()},{passive:true});
+track.addEventListener('touchmove',e=>{const t=e.touches[0];
+  if(ax===null){const dx=Math.abs(t.clientX-tx0),dy=Math.abs(t.clientY-ty0);if(dx<6&&dy<6)return;ax=dy>dx?'y':'x'}
+  if(ax!=='y')return;e.preventDefault();
+  const n=performance.now(),d=(py-t.clientY)*1.8;track.scrollLeft+=d;py=t.clientY;
+  samp.push([n,track.scrollLeft]);while(samp.length>2&&n-samp[0][0]>100)samp.shift()},{passive:false});
+track.addEventListener('touchend',()=>{
+  if(ax==='y'&&samp.length>1){const n=performance.now(),l=samp[samp.length-1],f=samp[0];
+    if(n-l[0]<150&&l[0]>f[0]){vy=(l[1]-f[1])/(l[0]-f[0]);if(Math.abs(vy)>.1)coastStep()}}
+  ax=null},{passive:true});
+addEventListener('keydown',e=>{
+  const k=e.key;if(k===' '&&e.target.closest&&e.target.closest('button,a'))return;if(['ArrowRight','ArrowLeft','PageDown','PageUp',' ','Home','End'].indexOf(k)<0)return;
+  e.preventDefault();stopAuto();
+  if(k==='Home')return void(track.scrollLeft=0);
+  if(k==='End')return void(track.scrollLeft=TOTAL);
+  const dir=(k==='ArrowLeft'||k==='PageUp'||(k===' '&&e.shiftKey))?-1:1;
+  track.scrollBy({left:dir*VW*(k.startsWith('Page')||k===' '?.9:.4),behavior:'smooth'});
+});
+$('pills').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;b.blur();stopAuto();track.scrollLeft=CH[+b.dataset.i].start});
+const SHARE_URL='https://beckzodiy.com',SHARE_TXT='Men hozirgina Yerdan kuzatiladigan koinot chegarasigacha haqiqiy masshtabda sayohat qildim.';
+document.addEventListener('click',async e=>{
+  if(e.target.id==='home'){stopAuto();track.scrollLeft=0}
+  if(e.target.id==='share'){
+    const m=$('sharemsg');
+    try{await navigator.clipboard.writeText(SHARE_TXT+' '+SHARE_URL);m.textContent='Havola nusxalandi: istalgan joyga qoʻying.'}
+    catch(_){m.textContent=SHARE_URL}
+  }
+});
 
-<script type="module" src="/app.js"></script>
-<script src="/track.js" defer></script>
+/* ---------- phone menu ---------- */
+const openMenu=o=>{$('menu').classList.toggle('open',o);$('mbar').setAttribute('aria-expanded',o)};
+$('mbar').addEventListener('click',()=>openMenu(!$('menu').classList.contains('open')));
+$('menu').addEventListener('click',e=>{if(e.target.closest('button'))openMenu(false)});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#hb'))openMenu(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')openMenu(false)});
+
+/* ---------- autopilot ---------- */
+let mode=null,pos=0,t0=0,msgT=0;
+const msg=(s)=>{const m=$('msg');m.textContent=s;m.classList.add('show');clearTimeout(msgT);msgT=setTimeout(()=>m.classList.remove('show'),5200)};
+function stopAuto(){if(!mode)return;mode=null;$('mmode').textContent='';document.querySelectorAll('.auto button').forEach(b=>b.classList.remove('on'))}
+function step(t){
+  if(!mode)return;
+  const dt=Math.min(.05,(t-t0)/1000);t0=t;
+  const x=pos+VW/2,c=curCh(x);
+  let v=mode==='cruise'?2200:mode==='warp'?24000:(x<c.O?2200:C/c.scale);
+  if(mode==='light'&&c.i!==step.ci&&x>=c.O){step.ci=c.i;const v2=C/c.scale;
+    msg(v2>=1?`Yorugʻlik tezligida: bu yerda soniyasiga ${fmtN(v2)} piksel.`:`Yorugʻlik tezligida endi soniyasiga ${v2<.001?v2.toExponential(1):fmtN(v2,v2<.01?4:2)} piksel yurasiz. Bu bobni kesib oʻtishga ${fmtT(c.max/C)} kerak. «Tez» rejimini sinab koʻring.`)}
+  pos=Math.min(TOTAL-VW,pos+v*dt);track.scrollLeft=pos;
+  if(pos>=TOTAL-VW-1){stopAuto();return}
+  requestAnimationFrame(step);
+}
+document.querySelector('.auto').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;b.blur();
+  const m=b.dataset.m;
+  if(mode===m){stopAuto();return}
+  stopAuto();mode=m;b.classList.add('on');$('mmode').textContent=b.textContent;pos=track.scrollLeft;step.ci=-1;t0=performance.now();
+  if(m==='light'&&curCh(pos+VW/2).i===0)msg(`Yorugʻlik tezligi: soniyasiga ${fmtN(C/CH[0].scale)} piksel. Oygacha 1,3 soniya.`);
+  requestAnimationFrame(step);
+});
+
+/* ---------- planets, drawn on the GPU (one shader for every body) ---------- */
+const PLANET_FS=`precision highp float;uniform vec2 R;uniform float t,K;uniform vec3 L;
+float h3(vec3 p){p=fract(p*.3183099+vec3(.71,.113,.419));p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),
+            mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p,int o){float a=.5,s=0.,n=0.;for(int i=0;i<6;i++){if(i>=o)break;s+=a*vn(p);n+=a;a*=.5;p*=2.03;}return s/n;}
+vec3 roty(vec3 b,float r){float c=cos(r),s=sin(r);return vec3(b.x*c+b.z*s,b.y,-b.x*s+b.z*c);}
+float crat(vec3 v){return 1.-.28*smoothstep(.72,.9,vn(v*22.))+.18*smoothstep(.93,.99,vn(v*45.));}
+void main(){
+ vec2 q=gl_FragCoord.xy/R*2.-1.;float r2=dot(q,q);
+ if(r2>1.){gl_FragColor=vec4(0);return;}
+ float nz=sqrt(1.-r2);vec3 n=vec3(q,nz);
+ float d=dot(n,normalize(L));
+ float tl=K<.5?.41:.2,ct=cos(tl),st=sin(tl);
+ vec3 b=vec3(n.x*ct+n.y*st,n.y*ct-n.x*st,n.z);
+ vec3 v=roty(b,t);
+ float df=smoothstep(-.1,.18,d),sh=.45+.75*max(d,0.);
+ vec3 c;float a=clamp((1.-sqrt(r2))*R.x*.5,0.,1.);
+ if(K<.5){ /* Earth */
+  float al=abs(asin(clamp(v.y,-1.,1.)))*57.2958;const float T=.555;
+  float wx=fbm(v*1.5+vec3(9,0,0),2)-.5;float h=fbm(v*1.9+vec3(wx*1.2,3.1,-wx),6);
+  float ice=al+(fbm(v*6.,3)-.5)*14.;float land=smoothstep(T-.0025,T+.0025,h);
+  vec3 oc=mix(vec3(8,42,98),vec3(28,118,170),smoothstep(T-.14,T,h))/255.;oc=mix(oc,vec3(.87,.87,.93),smoothstep(71.,74.,ice));
+  float m=fbm(v*3.+vec3(17,0,0),3),e=clamp((h-T)/.16,0.,1.);
+  float des=smoothstep(.52,.42,m)*smoothstep(8.,18.,al)*smoothstep(42.,30.,al);
+  vec3 lc=mix(mix(vec3(58,118,64),vec3(92,112,68),e),vec3(206,170,108),des)/255.;
+  lc=mix(lc,vec3(150,130,110)/255.,smoothstep(.75,1.,e));lc=mix(lc,vec3(.93,.93,.96),smoothstep(62.,66.,ice));
+  vec3 col=mix(oc,lc,land);vec3 vc=roty(b,t*1.15);
+  float cw=fbm(vc*2.+vec3(40,0,0),2);float ca=smoothstep(.5,.7,fbm(vc*vec3(3.2,5.,3.2)+vec3(cw*2.2,cw,0),6))*.9;
+  float city=0.;
+  if(land>0.&&df<1.)city=clamp((fbm(v*48.,2)-.64)*5.,0.,1.)*smoothstep(.5,.8,vn(v*160.))*(1.-des*.8)*(1.-smoothstep(56.,62.,ice))*land*.8;
+  vec3 dayc=mix(col*sh,vec3(sh),ca);
+  vec3 night=vec3(6,12,30)/255.+col*vec3(.05,.06,.12)+city*vec3(1.3,.92,.4)*(1.-ca*.8)+ca*vec3(14,18,30)/255.;
+  c=mix(night,dayc,df)+pow(1.-nz,2.6)*(.25+df*.9)*vec3(90,160,255)/255.;
+  gl_FragColor=vec4(c*a,a);return;
+ }
+ vec3 alb;float lat=v.y,atm=0.;vec3 atc=vec3(1);
+ float tb=fbm(v*vec3(3.,12.,3.),4);
+ if(K<1.5){ /* Moon */
+  float mar=smoothstep(.55,.63,fbm(v*1.3+5.,4));
+  alb=mix(vec3(.74,.72,.68),vec3(.38,.37,.36),mar)*(.8+.35*fbm(v*2.5,4))*crat(v);
+ }else if(K<2.5){ /* Mercury */
+  alb=vec3(.62,.57,.52)*(.72+.45*fbm(v*3.,4))*crat(v);
+ }else if(K<3.5){ /* Venus */
+  float w=fbm(v*vec3(2.,6.,2.),4);
+  alb=mix(vec3(.95,.86,.62),vec3(.8,.63,.4),fbm(vec3(v.x*2.,v.y*7.+w*2.5,v.z*2.),5));atm=.6;atc=vec3(1.,.85,.55);
+ }else if(K<4.5){ /* Mars */
+  alb=mix(vec3(.78,.38,.19),vec3(.46,.22,.13),smoothstep(.45,.6,fbm(v*2.2,5)))*(.85+.3*fbm(v*8.,3));
+  alb=mix(alb,vec3(.95,.93,.92),smoothstep(.86,.9,abs(v.y)+(fbm(v*5.,2)-.5)*.1));atm=.25;atc=vec3(1.,.6,.45);
+ }else if(K<5.5){ /* Jupiter */
+  float bd=sin(lat*19.+tb*3.2)*.5+.5;
+  alb=mix(vec3(.9,.82,.7),vec3(.66,.46,.32),bd);alb=mix(alb,vec3(.97,.95,.9),smoothstep(.75,.95,fbm(v*vec3(6.,20.,6.),3))*.5);
+  float sp=length(v-normalize(vec3(.55,-.36,.75)));alb=mix(alb,vec3(.78,.38,.24),smoothstep(.16,.09,sp));atm=.3;atc=vec3(1.,.9,.75);
+ }else if(K<6.5){ /* Saturn */
+  float bd=sin(lat*15.+tb*1.6)*.5+.5;alb=mix(vec3(.95,.87,.68),vec3(.8,.68,.48),bd);atm=.3;atc=vec3(1.,.92,.75);
+ }else if(K<7.5){ /* Uranus */
+  alb=mix(vec3(.66,.88,.9),vec3(.6,.82,.86),sin(lat*8.)*.5+.5);atm=.5;atc=vec3(.7,.95,1.);
+ }else if(K<8.5){ /* Neptune */
+  float bd=sin(lat*11.+tb*2.)*.5+.5;alb=mix(vec3(.27,.45,.9),vec3(.15,.27,.7),bd);
+  alb=mix(alb,vec3(.08,.12,.4),smoothstep(.14,.08,length(v-normalize(vec3(-.3,-.35,.88)))));
+  alb=mix(alb,vec3(.9,.95,1.),smoothstep(.7,.85,fbm(v*vec3(4.,16.,4.),3))*.4);atm=.5;atc=vec3(.55,.75,1.);
+ }else if(K<9.5){ /* Pluto */
+  alb=vec3(.78,.66,.54)*(.75+.4*fbm(v*3.,4));
+  alb=mix(alb,vec3(.42,.24,.16),smoothstep(.55,.62,fbm(v*2.+9.,4))*smoothstep(.5,.2,abs(v.y)));
+  alb=mix(alb,vec3(.96,.92,.84),smoothstep(.86,.92,dot(v,normalize(vec3(-.55,.15,.82)))+fbm(v*6.,2)*.08)*.85);
+ }else if(K<10.5){ /* Ceres */
+  alb=vec3(.46,.45,.44)*(.8+.35*fbm(v*3.,4))*crat(v);alb=mix(alb,vec3(1.),smoothstep(.08,.04,length(v-normalize(vec3(.2,.3,.93)))));
+ }else if(K<11.5){ /* Sun */
+  float g=fbm(v*14.,4);vec3 s=mix(vec3(1.,.55,.12),vec3(1.,.96,.75),g)*(.55+.45*pow(nz,.45));
+  gl_FragColor=vec4(s*a,a);return;
+ }else{ /* Sedna */
+  alb=vec3(.74,.36,.25)*(.75+.4*fbm(v*3.,4))*crat(v);
+ }
+ c=alb*(.03+1.05*max(d,0.))+pow(1.-nz,2.4)*atm*smoothstep(-.3,.4,d)*atc;
+ gl_FragColor=vec4(c*a,a);
+}`;
+function makeGL(cvs){
+  let gl;try{gl=cvs.getContext('webgl',{premultipliedAlpha:true,antialias:false,preserveDrawingBuffer:true})}catch(_){}
+  if(!gl)return null;
+  const sh=(ty,src)=>{const s=gl.createShader(ty);gl.shaderSource(s,src);gl.compileShader(s);return gl.getShaderParameter(s,gl.COMPILE_STATUS)?s:null};
+  const v=sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'),f=sh(gl.FRAGMENT_SHADER,PLANET_FS);if(!v||!f)return null;
+  const pr=gl.createProgram();gl.attachShader(pr,v);gl.attachShader(pr,f);gl.linkProgram(pr);
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return null;
+  gl.useProgram(pr);
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(pr,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  const u={R:gl.getUniformLocation(pr,'R'),t:gl.getUniformLocation(pr,'t'),K:gl.getUniformLocation(pr,'K'),L:gl.getUniformLocation(pr,'L')};
+  return {gl,cvs,draw(w,k,t,L){if(cvs.width!==w){cvs.width=cvs.height=w}gl.viewport(0,0,w,w);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.uniform2f(u.R,w,w);gl.uniform1f(u.K,k);gl.uniform1f(u.t,t);gl.uniform3f(u.L,L[0],L[1],L[2]);gl.drawArrays(gl.TRIANGLES,0,3)}};
+}
+const EARTH_L=[.8,-.18,-.55],SUN_L=[-.8,.15,.58];
+function glGlobe(cvs){
+  const P=makeGL(cvs);if(!P)return false;
+  const small=innerWidth<700;let scale=Math.min(devicePixelRatio||1,small?1.25:2);
+  const W=()=>Math.round((cvs.clientWidth||1274)*scale);
+  let rot=1.2,last=0,vis=true,slow=0;
+  const draw=()=>P.draw(W(),0,rot,EARTH_L);
+  draw();
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  document.getElementById('track').addEventListener('scroll',e=>{vis=e.target.scrollLeft<CH[0].O+innerWidth},{passive:true});
+  function loop(now){
+    if(vis&&now-last>(small?50:33)){
+      const dt=Math.min(.1,(now-last)/1000);last=now;rot+=dt*2*Math.PI/180;
+      const t0=performance.now();draw();P.gl.finish();
+      if(performance.now()-t0>28&&++slow>4&&scale>.75){scale*=.75;slow=0}
+    }
+    requestAnimationFrame(loop);
+  }
+  if(!reduce)requestAnimationFrame(n=>{last=n;loop(n)});
+  return true;
+}
+function paintPortraits(){
+  const P=makeGL(document.createElement('canvas'));
+  const dpr=Math.min(devicePixelRatio||1,2);
+  document.querySelectorAll('canvas[data-k]').forEach(c=>{
+    const k=+c.dataset.k,css=c.clientWidth||+c.dataset.s||44,w=Math.round(css*dpr);
+    const ring=c.dataset.ring==='1',big=c.dataset.big==='1';
+    c.width=Math.round((ring?1.4:1)*w);c.height=w;
+    const g=c.getContext('2d');
+    if(!P){ // no WebGL: a simple shaded disc
+      g.fillStyle=c.dataset.c||'#999';g.beginPath();g.arc(c.width/2,w/2,w/2,0,7);g.fill();return;
+    }
+    const p=ring?Math.round(w*.62):w;P.draw(p,k,c.dataset.t?+c.dataset.t:.6,c.dataset.l?[.75,.25,.6]:big?EARTH_L:SUN_L);
+    const ox=(c.width-p)/2,oy=(w-p)/2;
+    const ringDraw=(front)=>{g.save();g.translate(c.width/2,w/2);g.rotate(-.2);g.beginPath();
+      if(front)g.rect(-c.width,0,c.width*2,c.width);else g.rect(-c.width,-c.width,c.width*2,c.width);g.clip();
+      for(let i=0;i<5;i++){g.strokeStyle=`rgba(${230-i*12},${210-i*14},${165-i*16},${.65-i*.08})`;g.lineWidth=p*.04;g.beginPath();g.ellipse(0,0,p*(.72+i*.08),p*(.16+i*.02),0,0,7);g.stroke()}
+      g.restore()};
+    if(ring)ringDraw(false);
+    g.drawImage(P.cvs,0,0,p,p,ox,oy,p,p);
+    if(ring)ringDraw(true);
+  });
+}
+
+/* ---------- fallback Earth without WebGL ---------- */
+{
+const cvs=document.getElementById('globe');
+if(cvs&&!glGlobe(cvs)){
+const N=Math.min(900,Math.round(cvs.clientWidth||760)),g=cvs.getContext('2d');cvs.width=N;cvs.height=N;
+const TW=1024,TH=512,PI=Math.PI;
+const hsh=(x,y,z)=>{let h=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(z,1440662683);h=Math.imul(h^(h>>>13),1274126177);h^=h>>>16;return (h&0xffff)/65535};
+const sm=t=>t*t*(3-2*t);
+const l3=(a,b,t)=>a+(b-a)*t;
+function vn(x,y,z){const xi=Math.floor(x),yi=Math.floor(y),zi=Math.floor(z),xf=sm(x-xi),yf=sm(y-yi),zf=sm(z-zi);
+  return l3(l3(l3(hsh(xi,yi,zi),hsh(xi+1,yi,zi),xf),l3(hsh(xi,yi+1,zi),hsh(xi+1,yi+1,zi),xf),yf),
+           l3(l3(hsh(xi,yi,zi+1),hsh(xi+1,yi,zi+1),xf),l3(hsh(xi,yi+1,zi+1),hsh(xi+1,yi+1,zi+1),xf),yf),zf)}
+function fbm(x,y,z,o){let a=.5,f=1,s=0,n=0;for(let i=0;i<o;i++){s+=a*vn(x*f,y*f,z*f);n+=a;a*=.5;f*=2.03}return s/n}
+const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
+const DAY=new Uint8ClampedArray(TW*TH*3),CLD=new Uint8Array(TW*TH),CITY=new Uint8Array(TW*TH);
+const T=.555;
+for(let j=0;j<TH;j++){const lat=(.5-(j+.5)/TH)*PI,cl=Math.cos(lat),sl=Math.sin(lat),al=Math.abs(lat)*180/PI;
+ for(let i=0;i<TW;i++){const lo=(i+.5)/TW*2*PI,x=cl*Math.cos(lo),y=sl,z=cl*Math.sin(lo),k=j*TW+i;
+  const wx=fbm(x*1.5+9,y*1.5,z*1.5,2)-.5;
+  const h=fbm(x*1.9+wx*1.2,y*1.9+3.1,z*1.9-wx,5);
+  const ice=al+(fbm(x*6,y*6,z*6,2)-.5)*14;
+  let r,gg,b;
+  if(h>T){
+    const m=fbm(x*3+17,y*3,z*3,3),e=Math.min(1,(h-T)/.16);
+    const desert=ss(.52,.42,m)*ss(8,18,al)*ss(42,30,al);
+    r=l3(l3(58,92,e),206,desert);gg=l3(l3(118,112,e),170,desert);b=l3(l3(64,68,e),108,desert);
+    if(e>.75){const t=(e-.75)/.25;r=l3(r,150,t);gg=l3(gg,130,t);b=l3(b,110,t)}
+    if(ice>64){r=gg=236;b=244}
+    const c=fbm(x*48,y*48,z*48,2);if(c>.6&&ice<60)CITY[k]=Math.min(255,(c-.6)*900*(1-desert*.7));
+  }else{
+    const d=ss(T-.14,T,h);
+    r=l3(8,28,d);gg=l3(42,118,d);b=l3(98,170,d);
+    if(ice>72){r=gg=222;b=236}
+  }
+  DAY[k*3]=r;DAY[k*3+1]=gg;DAY[k*3+2]=b;
+  const cw=fbm(x*2+40,y*2,z*2,2);
+  const cv=fbm(x*3.2+cw*2.2,y*5+cw,z*3.2,5);
+  CLD[k]=255*ss(.5,.7,cv)*.9;
+ }}
+const R=N/2,tilt=.41,ct=Math.cos(tilt),st=Math.sin(tilt);
+let sx=.8,sy=-.18,sz=-.55;const sn=Math.hypot(sx,sy,sz);sx/=sn;sy/=sn;sz/=sn;
+const idx=[],LON=[],ROW=[],DAYF=[],SHD=[],RIM=[];
+for(let py=0;py<N;py++)for(let px=0;px<N;px++){
+  const nx=(px+.5-R)/R,ny=(R-py-.5)/R,q=nx*nx+ny*ny;if(q>1)continue;
+  const nz=Math.sqrt(1-q),d=nx*sx+ny*sy+nz*sz;
+  const y2=ny*ct-nx*st,x2=nx*ct+ny*st;
+  const lat=Math.asin(Math.max(-1,Math.min(1,y2))),lon=Math.atan2(x2,nz);
+  idx.push((py*N+px)*4);LON.push(lon/(2*PI)*TW);ROW.push(Math.min(TH-1,Math.floor((.5-lat/PI)*TH))*TW);
+  DAYF.push(ss(-.1,.18,d));SHD.push(.45+.75*Math.max(0,d));RIM.push(Math.pow(1-nz,2.6));
+}
+const img=g.createImageData(N,N),D=img.data,M=idx.length;
+let rot=0,last=0,vis=true;
+function draw(){
+  const o1=rot*TW,o2=rot*1.15*TW;
+  for(let n=0;n<M;n++){
+    const row=ROW[n];let u=(LON[n]+o1)%TW;if(u<0)u+=TW;let u2=(LON[n]+o2)%TW;if(u2<0)u2+=TW;
+    const k=row+(u|0),kc=row+(u2|0),p=k*3,df=DAYF[n],sh=SHD[n],ca=CLD[kc]/255;
+    let r=DAY[p]*sh,gg=DAY[p+1]*sh,b=DAY[p+2]*sh;
+    r=l3(r,255*sh,ca);gg=l3(gg,255*sh,ca);b=l3(b,255*sh,ca);
+    const city=CITY[k]*1.25*(1-ca*.8)*(1-df);
+    let nr=6+DAY[p]*.05+city,ng=12+DAY[p+1]*.06+city*.72,nb=30+DAY[p+2]*.12+city*.3;
+    nr+=ca*14;ng+=ca*18;nb+=ca*30;
+    const rim=RIM[n]*(.25+df*.9),i=idx[n];
+    D[i]=l3(nr,r,df)+rim*90;D[i+1]=l3(ng,gg,df)+rim*160;D[i+2]=l3(nb,b,df)+rim*255;D[i+3]=255;
+  }
+  g.putImageData(img,0,0);
+}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function loop(t){if(vis&&t-last>80){rot+=(t-last)/1000/180;last=t;draw()}requestAnimationFrame(loop)}
+draw();
+document.getElementById('track').addEventListener('scroll',e=>{vis=e.target.scrollLeft<CH[0].O+innerWidth},{passive:true});
+if(!reduce)requestAnimationFrame(t=>{last=t;loop(t)});
+}
+}
+
+/* ---------- fit the text panels between the top bar and the controls ---------- */
+function fitPanels(){
+  const W=innerWidth,H=innerHeight,st=document.body.style;
+  END_W=W<900?W:Math.max(900,W);TOTAL=endX+END_W;world.style.width=TOTAL+'px';
+  const pill=$('hl').getBoundingClientRect().bottom,hud=Math.max(pill,$('hr').getBoundingClientRect().bottom),low=H-$('hb').getBoundingClientRect().top;
+  st.setProperty('--tt',hud+10+'px');st.setProperty('--bb',low+10+'px');
+  document.querySelectorAll('.hero,.gate,.end').forEach(e=>{
+    const end=e.classList.contains('end');if(end){e.style.width=END_W+'px';e.classList.remove('tight')}
+    const t=(W<=480&&!end?pill:hud)+12,b=low+12,room=H-t-b;
+    e.style.setProperty('--pt',t+'px');e.style.setProperty('--pb',b+'px');
+    const tall=()=>{const k=[...e.children].map(c=>c.getBoundingClientRect()).filter(q=>q.height);return Math.max(...k.map(q=>q.bottom))-Math.min(...k.map(q=>q.top))};
+    let k=1;e.style.setProperty('--k',k);
+    if(end&&tall()>room)e.classList.add('tight');
+    while(tall()>room&&k>.77){k-=.04;e.style.setProperty('--k',k)}
+  });
+}
+
+/* ---------- label placement: every card finds a free spot ---------- */
+function layoutCards(){
+  fitPanels();
+  const vh=innerHeight,ly=vh*.52,sl=track.scrollLeft,obs=[];
+  const top=Math.max(96,Math.max($('hl').getBoundingClientRect().bottom,$('hr').getBoundingClientRect().bottom)+12),bot=Math.min(vh-74,$('hb').getBoundingClientRect().top-12);
+  const add=(b,p=8)=>obs.push({l:b.left+sl-p,r:b.right+sl+p,t:b.top-p,b:b.bottom+p});
+  document.querySelectorAll('.note,.zl,.brk,.brk em,.card.big,.b.moon,.gate>*,.hero>*,.end>*').forEach(e=>add(e.getBoundingClientRect()));
+  const cards=[...document.querySelectorAll('.card:not(.big)')];
+  cards.forEach(c=>{c.classList.remove('up','dn','sd','cmp');c.style.top='';c.style.left=c.dataset.x+'px';c.style.paddingTop=c.style.paddingBottom='0px';c.classList.add('dn')});
+  const dims=cards.map(c=>({c,x:+c.dataset.x,r:+c.dataset.r,w:c.offsetWidth,h:c.offsetHeight}));
+  dims.sort((a,b)=>a.x-b.x);
+  const hit=(q)=>{let a=0;for(const o of obs){if(o.r<q.l||o.l>q.r||o.b<q.t||o.t>q.b)continue;a+=(Math.min(o.r,q.r)-Math.max(o.l,q.l))*(Math.min(o.b,q.b)-Math.max(o.t,q.t))}return a};
+  const place=(d)=>{
+    const base=d.r+22;let best=null;
+    if(d.r>40){const q={l:d.x+d.r+18,r:d.x+d.r+18+d.w,t:ly-d.h/2,b:ly+d.h/2};if(q.t>=top&&q.b<=bot){const a=hit(q);best={s:'sd',off:0,q,a}}}
+    if(best&&best.a===0)return best;
+    for(let e=0;e<vh;e+=16){
+      const cands=[];
+      const upOff=base+e,upT=ly-upOff-d.h;if(upT>=top)cands.push({s:'up',off:upOff,q:{l:d.x,r:d.x+d.w,t:upT,b:ly-upOff}});
+      const dnOff=base+e,dnB=ly+dnOff+d.h;if(dnB<=bot)cands.push({s:'dn',off:dnOff,q:{l:d.x,r:d.x+d.w,t:ly+dnOff,b:dnB}});
+      if(!cands.length)break;
+      for(const k of cands){const a=hit(k.q);if(!best||a<best.a)best={...k,a};if(a===0)return best}
+    }
+    return best;
+  };
+  for(const d of dims){
+    d.c.classList.remove('cmp');
+    let best=place(d);
+    if((!best||best.a>0)&&d.c.querySelector('span')){d.c.classList.add('cmp');d.h=d.c.offsetHeight;d.w=d.c.offsetWidth;const b2=place(d);if(b2&&(!best||b2.a<best.a))best=b2;else if(best){d.c.classList.remove('cmp')}}
+    if(!best||best.a>0){ // make room: drop asides in the way, then slide sideways
+      const cand=best;
+      let ok=null;
+      for(let dx=0;dx<=420&&!ok;dx+=14){const x=d.x+dx;
+        for(const t of [ly-d.r-22-d.h,ly+d.r+22,top,bot-d.h,Math.max(top,Math.min(bot-d.h,ly-d.h/2))]){
+          if(t<top-1||t+d.h>bot+1)continue;
+          if(t<ly+d.r+4&&t+d.h>ly-d.r-4&&dx<(d.c.classList.contains('grp')?72:d.r+18))continue;
+          const q={l:x,r:x+d.w,t,b:t+d.h};if(hit(q)===0){ok={s:'sd',off:0,q,a:0,x};break}}}
+      if(ok)best=ok;else best=cand;
+    }
+    if(!best)best={s:'up',off:d.r+22,q:{l:d.x,r:d.x+d.w,t:ly-d.r-22-d.h,b:ly-d.r-22}};
+    d.c.classList.remove('dn');d.c.classList.add(best.s);
+    if(best.s==='sd'){d.c.style.left=best.q.l+'px';d.c.style.top=best.q.t+'px'}
+    else{d.c.style.left=d.x+'px';d.c.style.top='';d.c.style[best.s==='up'?'paddingBottom':'paddingTop']=best.off+'px'}
+    d.c.style.zIndex=Math.max(1,20-Math.round(best.off/40));
+    obs.push({l:best.q.l-8,r:best.q.r+8,t:best.q.t-8,b:best.q.b+8});
+  }
+}
+layoutCards();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layoutCards);
+let lt=0;addEventListener('resize',()=>{clearTimeout(lt);lt=setTimeout(layoutCards,150)});
+try{paintPortraits()}catch(_){}
+addEventListener('resize',()=>{sizeSky();drawSky();VW=innerWidth;hud()});
+sizeSky();drawSky();hud();
+}
+</script>
 </body>
 </html>

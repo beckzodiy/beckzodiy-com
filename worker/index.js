@@ -1,6 +1,6 @@
 // Worker in front of the static site.
 //   POST /api/hit      – the page reports a visit (IP comes from Cloudflare's CF-Connecting-IP header)
-//   POST /api/update   – how far the visitor scrolled, active seconds on the page, and whether they turned sound on
+//   POST /api/update   – how far the visitor scrolled (and, on the universe journey, the farthest place reached), active seconds, sound on
 //   POST /api/consent  – answer to the consent banner (shown only in CONSENT_COUNTRIES)
 //   GET  /admin        – password-protected stats (Basic auth, password = ADMIN_PASSWORD secret)
 //   GET  /admin?ip=…   – one visitor's profile: location, visits, like score
@@ -22,7 +22,7 @@ export class Stats extends DurableObject {
     this.sql = ctx.storage.sql
     this.sql.exec(`CREATE TABLE IF NOT EXISTS visits (
       id INTEGER PRIMARY KEY, ts INTEGER NOT NULL, ip TEXT NOT NULL, path TEXT, ref TEXT, ua TEXT)`)
-    for (const col of ['vid TEXT', 'scroll INTEGER', 'sound INTEGER', 'secs INTEGER', 'country TEXT', 'region TEXT', 'city TEXT', 'isp TEXT']) {
+    for (const col of ['vid TEXT', 'scroll INTEGER', 'sound INTEGER', 'secs INTEGER', 'country TEXT', 'region TEXT', 'city TEXT', 'isp TEXT', 'reach_x INTEGER', 'reach TEXT', 'reach_km REAL', 'reach_ch INTEGER']) {
       try { this.sql.exec(`ALTER TABLE visits ADD COLUMN ${col}`) } catch {} // already there
     }
     this.sql.exec('CREATE INDEX IF NOT EXISTS visits_ts ON visits(ts)')
@@ -39,18 +39,27 @@ export class Stats extends DurableObject {
     if (Math.random() < 0.02) this.sql.exec('DELETE FROM visits WHERE ts < ?', now - KEEP_DAYS * 864e5)
   }
 
-  update({ vid, scroll, sound, secs }) {
+  update({ vid, scroll, sound, secs, rx, rkm, rch, reach }) {
     this.sql.exec(
       `UPDATE visits SET scroll = MAX(COALESCE(scroll, 0), ?), sound = MAX(COALESCE(sound, 0), ?), secs = MAX(COALESCE(secs, 0), ?)
        WHERE vid = ? AND ts > ?`,
       scroll, sound, secs, vid, Date.now() - 864e5,
+    )
+    // farthest point on the universe journey: only moves forward (all SET expressions see the old row)
+    if (rx != null) this.sql.exec(
+      `UPDATE visits SET reach = CASE WHEN ? > COALESCE(reach_x, -1) THEN ? ELSE reach END,
+         reach_km = CASE WHEN ? > COALESCE(reach_x, -1) THEN ? ELSE reach_km END,
+         reach_ch = CASE WHEN ? > COALESCE(reach_x, -1) THEN ? ELSE reach_ch END,
+         reach_x = MAX(COALESCE(reach_x, -1), ?)
+       WHERE vid = ? AND ts > ?`,
+      rx, reach, rx, rkm, rx, rch, rx, vid, Date.now() - 864e5,
     )
   }
 
   // per-visitor totals; days = different days (Dubai time) they came back on
   visitorRows(where = '', ...args) {
     const rows = this.sql.exec(`SELECT ip, COUNT(*) AS views, COUNT(DISTINCT date(ts / 1000, 'unixepoch', '${TZ}')) AS days,
-        MIN(ts) AS first, MAX(ts) AS last, AVG(scroll) AS avgScroll, MAX(scroll) AS maxScroll, MAX(sound) AS sound,
+        MIN(ts) AS first, MAX(ts) AS last, AVG(scroll) AS avgScroll, MAX(scroll) AS maxScroll, MAX(sound) AS sound, MAX(reach_ch) AS maxCh,
         SUM(sound) AS soundVisits, SUM(secs) AS secs, COUNT(secs) AS timed
       FROM visits ${where} GROUP BY ip ORDER BY last DESC LIMIT 300`, ...args).toArray()
     // location = latest visit that has one
@@ -79,7 +88,10 @@ export class Stats extends DurableObject {
                     WHERE country IS NOT NULL GROUP BY country ORDER BY ips DESC, views DESC LIMIT 30`),
       visitors: this.visitorRows(),
       refs: q(`SELECT ref, COUNT(*) AS views FROM visits WHERE ref <> '' GROUP BY ref ORDER BY views DESC LIMIT 20`),
-      recent: q(`SELECT ts, ip, path, ref, ua, scroll, sound, secs, country, region, city FROM visits ORDER BY id DESC LIMIT 100`),
+      // universe journey: how many visits got at least as far as each chapter (last 30 days)
+      journey: q(`SELECT reach_ch AS ch, COUNT(*) AS n FROM visits WHERE ts >= ? AND reach_ch IS NOT NULL GROUP BY reach_ch`, now - 30 * 864e5),
+      farthest: q(`SELECT ts, ip, reach, reach_km, reach_ch, country, city FROM visits WHERE reach_x IS NOT NULL ORDER BY reach_ch DESC, reach_km DESC LIMIT 10`),
+      recent: q(`SELECT ts, ip, path, ref, ua, scroll, sound, secs, country, region, city, reach, reach_km, reach_ch FROM visits ORDER BY id DESC LIMIT 100`),
     }
   }
 
@@ -91,7 +103,7 @@ export class Stats extends DurableObject {
                  GROUP BY country, region, city, isp ORDER BY views DESC`, ip),
       devices: q('SELECT ua, COUNT(*) AS views FROM visits WHERE ip = ? GROUP BY ua ORDER BY views DESC', ip),
       refs: q(`SELECT ref, COUNT(*) AS views FROM visits WHERE ip = ? AND ref <> '' GROUP BY ref ORDER BY views DESC`, ip),
-      visits: q(`SELECT ts, path, ref, ua, scroll, sound, secs, country, region, city FROM visits WHERE ip = ? ORDER BY id DESC LIMIT 300`, ip),
+      visits: q(`SELECT ts, path, ref, ua, scroll, sound, secs, country, region, city, reach, reach_km, reach_ch FROM visits WHERE ip = ? ORDER BY id DESC LIMIT 300`, ip),
     }
   }
 }
@@ -156,7 +168,12 @@ export default {
         const vid = cut(b.vid, 64)
         const scroll = Math.max(0, Math.min(100, Math.round(Number(b.scroll) || 0)))
         const secs = Math.max(0, Math.min(4 * 3600, Math.round(Number(b.secs) || 0)))
-        if (vid && !admin) await stub(env).update({ vid, scroll, sound: b.sound ? 1 : 0, secs })
+        const num = v => (Number.isFinite(Number(v)) ? Number(v) : null)
+        const rx = num(b.rx) == null ? null : Math.max(0, Math.round(num(b.rx)))
+        const rkm = num(b.rkm) == null ? null : Math.max(0, num(b.rkm))
+        const rch = num(b.rch) == null ? null : Math.max(0, Math.min(CHAPTERS.length - 1, Math.round(num(b.rch))))
+        const reach = rx == null ? null : cut(b.reach, 80)
+        if (vid && !admin) await stub(env).update({ vid, scroll, sound: b.sound ? 1 : 0, secs, rx, rkm, rch, reach })
         return new Response(null, { status: 204 })
       }
 
@@ -231,6 +248,21 @@ const when = ts => new Date(ts).toLocaleString('en-GB', { timeZone: 'Asia/Dubai'
 const pctOf = (a, b) => (b ? Math.round((a / b) * 100) : 0) + '%'
 const dur = s => s == null ? '—' : s < 60 ? `${Math.round(s)}s` : s < 3600 ? `${Math.floor(s / 60)}m ${Math.round(s % 60)}s` : `${Math.floor(s / 3600)}h ${Math.round((s % 3600) / 60)}m`
 const scrollCell = v => v == null ? '<td class="mut">—</td>' : `<td><span class="sbar"><i style="width:${Math.round(v)}%"></i></span>${Math.round(v)}%</td>`
+// chapters of the universe journey on the home page (index 6 = reached the very end)
+const CHAPTERS = ['Leaving Earth', 'The planets', 'Leaving the Sun', 'Nearby stars', 'The Milky Way', 'Everything', 'Edge of the universe']
+const AU = 1.495978707e8, LY = 9.4607e12
+function km(v) {
+  if (v == null) return ''
+  const f = (n, d = 0) => n.toLocaleString('en-US', { maximumFractionDigits: d })
+  if (v < 1e6) return f(v) + ' km'
+  if (v < 1e9) return f(v / 1e6, 1) + ' million km'
+  if (v < 3.5e11) return f(v / AU, 1) + ' AU'
+  const ly = v / LY
+  return ly < 1e6 ? f(ly, 1) + ' light-years' : ly < 1e9 ? f(ly / 1e6, 1) + ' million light-years' : f(ly / 1e9, 1) + ' billion light-years'
+}
+const reachCell = r => r.reach_ch == null ? '<td class="mut">—</td>'
+  : `<td><b>${esc(r.reach)}</b> <span class="mut">${r.reach_ch < 6 ? esc(km(r.reach_km)) + ' · ' : ''}ch. ${Math.min(r.reach_ch + 1, 6)} ${esc(CHAPTERS[r.reach_ch])}</span></td>`
+const pageCell = p => `<td class="mut">${p === '/' ? 'universe' : esc(p)}</td>`
 const soundCell = v => v == null ? '<td class="mut">—</td>' : v ? '<td class="on">on</td>' : '<td class="mut">off</td>'
 const flag = cc => /^[A-Z]{2}$/.test(cc || '') && cc !== 'XX' ? String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0))) : '🏳️'
 let regionNames
@@ -284,8 +316,14 @@ function adminPage(s, sort) {
   const vRows = visitors.map(v => `<tr><td><a href="/admin?ip=${encodeURIComponent(v.ip)}">${esc(v.ip)}</a></td><td>${placeShort(v)}</td><td>${badge(v)}</td>
     <td>${v.views}</td><td>${v.days}</td>${scrollCell(v.avgScroll)}<td>${dur(v.avgSecs)}</td>${soundCell(v.sound)}<td>${when(v.last)}</td></tr>`).join('')
   const recent = s.recent.map(r => `<tr><td>${when(r.ts)}</td><td><a href="/admin?ip=${encodeURIComponent(r.ip)}">${esc(r.ip)}</a></td><td>${placeShort(r)}</td>
-    ${scrollCell(r.scroll)}<td>${dur(r.secs)}</td>${soundCell(r.sound)}<td title="${esc(r.ua)}">${esc(device(r.ua))}</td><td class="ref">${esc(r.ref) || '—'}</td></tr>`).join('')
+    ${pageCell(r.path)}${scrollCell(r.scroll)}${reachCell(r)}<td>${dur(r.secs)}</td>${soundCell(r.sound)}<td title="${esc(r.ua)}">${esc(device(r.ua))}</td><td class="ref">${esc(r.ref) || '—'}</td></tr>`).join('')
   const refs = s.refs.map(r => `<tr><td class="ref">${esc(r.ref)}</td><td>${r.views}</td></tr>`).join('')
+  // funnel: visits that got at least as far as each chapter
+  const atLeast = CHAPTERS.map((_, i) => s.journey.filter(j => j.ch >= i).reduce((a, j) => a + j.n, 0))
+  const started = atLeast[0] || 0
+  const funnel = CHAPTERS.map((name, i) => `<div class="part"><span>${i < 6 ? i + 1 + '. ' : '★ '}${esc(name)}</span>
+    <span class="track"><i style="width:${started ? (atLeast[i] / started) * 100 : 0}%;background:var(--acc)"></i></span><span>${atLeast[i]} · ${pctOf(atLeast[i], started)}</span></div>`).join('')
+  const far = s.farthest.map(r => `<tr><td>${when(r.ts)}</td><td><a href="/admin?ip=${encodeURIComponent(r.ip)}">${esc(r.ip)}</a></td><td>${placeShort(r)}</td>${reachCell(r)}</tr>`).join('')
   return shell('Admin · beckzodiy.com', `
 <h1>beckzodiy.com · visitors</h1>
 <div class="tiles">${vt('Last 24 hours', s.d1)}${vt('Last 7 days', s.d7)}${vt('Last 30 days', s.d30)}${vt(`All time (${KEEP_DAYS}-day log)`, s.all)}</div>
@@ -296,6 +334,9 @@ ${tile('Avg. time on page', e.tn ? dur(e.secs) : '—', `active time, ${e.tn} vi
 ${tile('Turned sound on', e.n ? pctOf(e.snd, e.n) : '—', `${e.snd || 0} visits`)}
 ${tile('Fans', fans, 'visitors with like score 75+')}
 </div>
+<h2>Universe journey: how far visitors got (30 days)</h2>
+${started ? `<div class="wrap" style="padding:14px"><div class="parts" style="margin:0">${funnel}</div></div>` : '<div class="wrap empty">No journeys yet.</div>'}
+${far ? `<h2>Farthest travellers</h2><div class="wrap"><table><tr><th>Time</th><th>IP</th><th>Location</th><th>Farthest point reached</th></tr>${far}</table></div>` : ''}
 <h2>Views per day (Dubai time)</h2>
 ${s.days.length ? `<div class="chart">${bars}</div>` : '<div class="wrap empty">No visits yet.</div>'}
 <h2>Countries</h2>
@@ -307,7 +348,7 @@ ${sort === 'score' ? '<a href="/admin">latest</a><b>most liked</b>' : '<b>latest
 <h2>Where they came from (referrers)</h2>
 <div class="wrap">${refs ? `<table><tr><th>Referrer</th><th>Views</th></tr>${refs}</table>` : '<div class="empty">No referrers yet (direct visits only).</div>'}</div>
 <h2>Latest visits</h2>
-<div class="wrap">${recent ? `<table><tr><th>Time</th><th>IP</th><th>Location</th><th>Scrolled</th><th>Time</th><th>Sound</th><th>Device</th><th>Referrer</th></tr>${recent}</table>` : '<div class="empty">Nothing yet.</div>'}</div>`)
+<div class="wrap">${recent ? `<table><tr><th>Time</th><th>IP</th><th>Location</th><th>Page</th><th>Scrolled</th><th>Reached</th><th>Time</th><th>Sound</th><th>Device</th><th>Referrer</th></tr>${recent}</table>` : '<div class="empty">Nothing yet.</div>'}</div>`)
 }
 
 function profilePage(ip, s) {
@@ -320,7 +361,7 @@ function profilePage(ip, s) {
   const places = s.places.map(p => `<tr><td>${place(p)}</td><td>${esc(p.isp) || '—'}</td><td>${p.views}</td></tr>`).join('')
   const devices = s.devices.map(d => `<tr><td title="${esc(d.ua)}">${esc(device(d.ua))}</td><td class="ref mut">${esc(d.ua)}</td><td>${d.views}</td></tr>`).join('')
   const refs = s.refs.map(r => `<tr><td class="ref">${esc(r.ref)}</td><td>${r.views}</td></tr>`).join('')
-  const visits = s.visits.map(r => `<tr><td>${when(r.ts)}</td><td>${placeShort(r)}</td>${scrollCell(r.scroll)}<td>${dur(r.secs)}</td>${soundCell(r.sound)}
+  const visits = s.visits.map(r => `<tr><td>${when(r.ts)}</td><td>${placeShort(r)}</td>${pageCell(r.path)}${scrollCell(r.scroll)}${reachCell(r)}<td>${dur(r.secs)}</td>${soundCell(r.sound)}
     <td title="${esc(r.ua)}">${esc(device(r.ua))}</td><td class="ref">${esc(r.ref) || '—'}</td></tr>`).join('')
   return shell(`${esc(ip)} · Admin`, `${back}
 <div class="hero"><div>
@@ -334,6 +375,7 @@ ${tile('Visits', v.views)}${tile('Different days', v.days)}
 ${tile('Total time', dur(v.timed ? v.secs : null))}${tile('Avg. time / visit', dur(v.avgSecs))}
 ${tile('Avg. scrolled', v.avgScroll == null ? '—' : Math.round(v.avgScroll) + '%', v.maxScroll == null ? '' : `max ${v.maxScroll}%`)}
 ${tile('Sound on', v.sound == null ? '—' : `${v.soundVisits || 0} / ${v.views}`, 'visits')}
+${tile('Farthest journey', v.maxCh == null ? '—' : `<span style="font-size:15px">${esc(CHAPTERS[v.maxCh])}</span>`, v.maxCh == null ? '' : `chapter ${Math.min(v.maxCh + 1, 6)} of 6`)}
 ${tile('First seen', `<span style="font-size:15px">${when(v.first)}</span>`)}${tile('Last seen', `<span style="font-size:15px">${when(v.last)}</span>`)}
 </div>
 <h2>Locations</h2>
@@ -342,5 +384,5 @@ ${tile('First seen', `<span style="font-size:15px">${when(v.first)}</span>`)}${t
 <div class="wrap"><table><tr><th>Device</th><th>Browser details</th><th>Visits</th></tr>${devices}</table></div>
 ${refs ? `<h2>Came from</h2><div class="wrap"><table><tr><th>Referrer</th><th>Visits</th></tr>${refs}</table></div>` : ''}
 <h2>Visits</h2>
-<div class="wrap"><table><tr><th>Time</th><th>Location</th><th>Scrolled</th><th>Time</th><th>Sound</th><th>Device</th><th>Referrer</th></tr>${visits}</table></div>`)
+<div class="wrap"><table><tr><th>Time</th><th>Location</th><th>Page</th><th>Scrolled</th><th>Reached</th><th>Time</th><th>Sound</th><th>Device</th><th>Referrer</th></tr>${visits}</table></div>`)
 }
